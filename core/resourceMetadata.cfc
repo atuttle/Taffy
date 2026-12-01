@@ -61,4 +61,10 @@ component output="false" {
 		return result;
 	}
 
+	// The URI can't match without its tokens, so their arguments are required even when the method doesn't say so.
+	public boolean function isRequiredParam(required struct param, required array tokens) {
+		return arrayFindNoCase(arguments.tokens, arguments.param.name) > 0
+			|| (structKeyExists(arguments.param, "required") && arguments.param.required);
+	}
+
 }
