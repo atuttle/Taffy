@@ -26,8 +26,6 @@ jobs:
             java: "11"
           - cfengine: lucee@8
             java: "21"
-          - cfengine: adobe@2016
-            java: "8"
           - cfengine: adobe@2021
             java: "11"
 

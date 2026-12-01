@@ -111,9 +111,9 @@ box testbox run runner=http://localhost:8080/tests/runner.cfm
 box server stop
 ```
 
-Use the server's actual port in the runner URL. The suite uses TestBox 4.5 because Taffy 4 still supports ACF 2016 and 2018; TestBox 6 requires ACF 2021+. Keep the dependency on the 4.x line until that support is removed.
+Use the server's actual port in the runner URL. The suite uses TestBox 6.5, which requires ACF 2021+. The test matrix targets Taffy 5.0.0's minimum ACF version; support for ACF 2016 and 2018 will be removed in that release.
 
-GitHub Actions runs the suite on Lucee 5–8 and ACF 2016/2021. Use Java 8 for ACF 2016, Java 11 for ACF 2021 and Lucee 5–7, and Java 21 for Lucee 8. The existing `start:lucee5`, `start:lucee6`, and `start:lucee7` scripts and their matching `test:`/`stop:` scripts also work locally.
+GitHub Actions runs the suite on Lucee 5–8 and ACF 2021. Use Java 11 for ACF 2021 and Lucee 5–7, and Java 21 for Lucee 8. The existing `start:lucee5`, `start:lucee6`, and `start:lucee7` scripts and their matching `test:`/`stop:` scripts also work locally.
 
 For Lucee 7/8, follow the workflow's CFConfig workaround before starting the server: uninstall the system `commandbox-cfconfig` module and create a `taffy` symlink to the repository root so `taffy.core.api` can resolve.
 
