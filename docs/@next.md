@@ -269,12 +269,6 @@ Metadata is used to apply configuration in a concise and elegant manor, where ne
 
 Resources are CFCs that interpret a request and provide or update the requested data.
 
-##### Dashboard request bodies
-
-For POST, PUT, and PATCH, the dashboard seeds explicit argument defaults and placeholders for required arguments. Optional arguments without defaults are omitted so testing does not accidentally submit empty strings, zeroes, or other invented values. To send an optional value, add it to the request body before clicking **Send**. URI tokens and hidden arguments stay out of the body.
-
-Omission keeps optional inputs absent from the request body and Taffy's dispatch arguments with CFML null support enabled or disabled. JSON `null` can instead create a present null-valued argument. CFML controls how omitted arguments appear inside the resource method. Defaults reported by the engine as `[runtime expression]` are also omitted so CFML evaluates the actual default when the method runs.
-
 ##### taffy:dashboard:hide
 
 If you want a resource not to be included in the dashboard, set `taffy:dashboard:hide` on the component:
