@@ -161,6 +161,17 @@ component extends="testbox.system.BaseSpec" {
 					expect(errorCode).toBe("taffy.resources.UnknownResource");
 				});
 
+				it("compares bean names as text, so yes doesn't match true", function() {
+					structAppend(application._taffy.endpoints, cacheEndpoints("tests.resources.MockSimpleResource", "yes"));
+					var errorCode = "";
+					try {
+						new core.api().getTaffyMetadata("true");
+					} catch (any e) {
+						errorCode = e.errorCode;
+					}
+					expect(errorCode).toBe("taffy.resources.UnknownResource");
+				});
+
 			});
 
 		});

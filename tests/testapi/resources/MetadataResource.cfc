@@ -1,4 +1,4 @@
-// Hidden so the dashboard and docs fixtures (tests/browser/resource-groups.html) keep their resource list.
+// Hidden so the dashboard and docs fixtures (tests/browser/resource-groups.spec.js) keep their resource list.
 component extends="taffy.tests.fixtures.metadata.MetadataBaseResource" taffy:uri="/metadata" taffy_dashboard_hide taffy_docs_hide taffy:ext:role="admin" taffy_ext_audience="ticket" output="false" {
 
 	function get() taffy_ext_role="user" output="false" {

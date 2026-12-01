@@ -481,7 +481,7 @@ How Taffy reads the keys:
 - Method keys override component keys.
 - A component also gets the keys of the components it extends, so a shared base resource can set `taffy_ext_auth="true"` once. The resource's own value wins. Taffy's own settings, such as `taffy:uri` and `taffy:docs:group`, still come only from the resource itself.
 - A key without a value, such as `taffy_ext_public`, reads as an empty string.
-- Taffy caches the keys, so [reload](#reloadkey) after changing them. Every helper returns a copy, so changing it won't affect other requests.
+- Taffy caches the keys, so [reload](#reloadkey) after changing them. Reload after upgrading Taffy, too: until then **taffyMetadata** and the Application.cfc [getTaffyMetadata()](#gettaffymetadata) return no keys. Every helper returns a copy, so changing it won't affect other requests.
 
 Read them with [getTaffyMetadata()](#gettaffymetadata-1) and [getTaffyMetadataValue()](#gettaffymetadatavalue) inside a resource, the **taffyMetadata** argument of [onTaffyRequest](#ontaffyrequest), or [getTaffyMetadata()](#gettaffymetadata) in your Application.cfc.
 
@@ -1106,7 +1106,7 @@ These requests used to fail with an exception, so they reached `onError` and you
 - **headers (struct)** - A structure containing each header from the request, as sent by the client.
 - **methodMetadata (struct)** - A structure containing any non-taffy metadata set on the requested resource method.
 - **matchedURI (string)** - The taffy:uri value, including unreplaced tokens, from the CFC that matches the request. (e.g. `/foo/{bar}`)
-- **taffyMetadata (struct)** - _(Taffy 4.2+)_ The resource's [own metadata](#your-own-metadata), with the keys of the method that handles the request overriding the component's. When no method handles the verb, only the component's keys.
+- **taffyMetadata (struct)** - _(Taffy 4.2+)_ The resource's [own metadata](#your-own-metadata), with the keys of the method that handles the request overriding the component's. When no method handles the verb, only the component's keys. It always includes `taffy:uri`, so it's only empty when Taffy hasn't reloaded since you upgraded it.
 
 This method is optional, and allows you to inspect and potentially abort an API request in a way that adheres to the HTTP specification and REST best practices. If you choose not to override it (by implementing it in your Application.cfc), it will always return true, allowing the request to continue. If you implement it, you can check for things like an API key, or whether or not the customer has paid for your service, and return something other than the data that they are requesting.
 
@@ -1182,6 +1182,10 @@ Here, if the user doesn't have the `datareader` role assigned, they'll get a 403
 
 ```cfscript
 function onTaffyRequest(verb, cfc, requestArguments, mimeExt, headers, methodMetadata, matchedURI, taffyMetadata) {
+	// empty only until Taffy reloads after an upgrade; refuse instead of skipping the check
+	if (structIsEmpty(arguments.taffyMetadata)) {
+		return noData().withStatus(503, "Service Unavailable");
+	}
 	if (structKeyExists(arguments.taffyMetadata, "taffy:ext:role")) {
 		var user = getUserFromApiKey(arguments.headers); // your code
 		if (!arrayFindNoCase(user.roles, arguments.taffyMetadata["taffy:ext:role"])) {

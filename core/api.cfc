@@ -1785,9 +1785,11 @@ component hint="Your Application.cfc should extend this class" {
 	}
 
 	public struct function getTaffyMetadata(required string beanName) output="false" hint="A copy of the taffy:/taffy_ keys cached at startup for the resource onTaffyRequest names as cfc: { metadata: component keys, methods: { methodName: method keys } }" {
-		for (var regex in application._taffy.endpoints) {
-			var endpoint = application._taffy.endpoints[regex];
-			if (endpoint.beanName == arguments.beanName) {
+		// read once: a reload swaps in a new struct
+		var endpoints = application._taffy.endpoints;
+		for (var regex in endpoints) {
+			var endpoint = endpoints[regex];
+			if (!compareNoCase(endpoint.beanName, arguments.beanName)) {
 				// endpoints cached before an in-place upgrade have no taffyMetadata until the next reload
 				return structKeyExists(endpoint, "taffyMetadata") ? duplicate(endpoint.taffyMetadata) : { "metadata": {}, "methods": {} };
 			}
