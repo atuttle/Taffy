@@ -307,11 +307,9 @@ You can use this property to change the name of a resource as it appears in the 
 
 ##### taffy:docs:group
 
-Resources share the same groups in the dashboard, generated docs, and OpenAPI tags. By default the group is the first URI segment: `/messages` and `/messages/{id}` belong to `messages`. The root URI `/` belongs to `/`.
+Resources are grouped by the first URI segment in the dashboard, generated docs, and OpenAPI tags. For example, `/messages` and `/messages/{id}` share the `messages` group.
 
-Version-prefixed URIs such as `/v1/messages` default to `v1`; a URI starting with a token such as `/{tenant}/messages` defaults to `{tenant}`. Use an explicit group for a more meaningful label.
-
-Use `taffy:docs:group` or `taffy_docs_group` to override this. For example, these resources both belong to `Messaging`, despite their different paths:
+Set `taffy:docs:group` or `taffy_docs_group` to give resources an explicit group:
 
 ```cfscript
 component extends="taffy.core.resource" taffy_uri="/v1/messages" taffy_docs_group="Messaging" {
@@ -320,9 +318,7 @@ component extends="taffy.core.resource" taffy_uri="/inbox" taffy_docs_group="Mes
 }
 ```
 
-The colon form takes precedence if both forms are present. Blank values fall back to the other form, then to the URI. Resource display names and full URIs stay unchanged; `taffy:docs:name` still controls the name and OpenAPI summary, not the group.
-
-The dashboard and docs use **Group** by default, showing collapsible groups ordered by group name and then resource name. Groups start collapsed on each page load. **Expand all** and **Collapse all** appear in this view and control the visible group sections, preserving individual resource panels and their inputs. **Name**, **URI**, and **Match Order** remain flat views. Each page remembers its view in your browser; [defaultResourceView](#defaultResourceView) sets the initial view when there is no saved choice. Filtering matches names, full URIs, and groups; it hides empty groups and temporarily opens matching groups. Clearing the filter restores collapsed groups. Switching views preserves resource inputs and expanded panels. These views never change route matching order.
+The dashboard and docs start in grouped mode with all groups collapsed. [defaultResourceView](#defaultResourceView) controls the initial view; a saved browser choice takes precedence.
 
 ##### taffy:uri
 
@@ -643,17 +639,15 @@ To provide a simulated response, add an additional method to your Resource CFCs 
 
 **Type:** String<br/>
 **Default:** `"group"`<br/>
-**Description:** The initial resource view in both the dashboard and generated docs. Supported values are `"name"`, `"uri"`, `"match"`, and `"group"`. A valid view remembered by the browser takes precedence over this setting. Unrecognized view names fall back to `"name"`.
+**Description:** The initial resource view in the dashboard and generated docs: `"name"`, `"uri"`, `"match"`, or `"group"`. Saved browser choices override this setting.
 
-For example, to keep the flat name order used by default in Taffy 4.x:
+To keep the Taffy 4.x name order:
 
 ```cfscript
 variables.framework = {
 	defaultResourceView = "name"
 };
 ```
-
-Taffy 5.x defaults to grouped mode for visitors without a saved view. Set this option explicitly if you want a particular initial view across upgrades; existing browser choices still take precedence.
 
 #### showDocsWhenDashboardDisabled
 
