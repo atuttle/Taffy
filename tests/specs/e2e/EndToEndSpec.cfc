@@ -190,6 +190,16 @@ component extends="testbox.system.BaseSpec" {
 					expect(res.data.error).toBe("The following required fields were missing from your request: userId");
 				});
 
+				it("should leave positional and nested argumentCollection binding to the engine", function() {
+					var nested = apiRequest(uri="/required/5", method="POST", body='{"argumentCollection":{"name":"Ann"},"email":"ann@example.com"}');
+					expect(nested.status_code).toBe(201);
+					expect(nested.data.name).toBe("Ann");
+
+					var positional = apiRequest(uri="/required/5", method="POST", body='{"2":"Ann","email":"ann@example.com"}');
+					expect(positional.status_code).toBe(201);
+					expect(positional.data.name).toBe("Ann");
+				});
+
 				it("should serve a cached response without checking arguments", function() {
 					var res = apiRequest(uri="/required/5", headers={ "X-Test-Cache-Hit": "true" });
 					expect(res.status_code).toBe(200);

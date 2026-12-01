@@ -1093,10 +1093,16 @@ component hint="Your Application.cfc should extend this class" {
 				arrayAppend(missing, name);
 			}
 		}
-		if (arrayLen(missing) && !engineEnforcesRequiredArguments()) {
-			return [];
+		if (!arrayLen(missing)) {
+			return missing;
 		}
-		return missing;
+		// invoke() also binds numeric keys by position and expands a nested argumentCollection; leave those requests to the engine
+		for (var key in arguments.requestArguments) {
+			if (isNumeric(key) || key == "argumentCollection") {
+				return [];
+			}
+		}
+		return engineEnforcesRequiredArguments() ? missing : [];
 	}
 
 	// With null support enabled, ACF passes null for a required argument missing from an argumentCollection instead of
@@ -1251,11 +1257,14 @@ component hint="Your Application.cfc should extend this class" {
 									local.endpoints[local.metaInfo.uriRegex].methods[local.f["taffy_verb"]] = local.f.name;
 								}
 
-								// cache the arguments the engine won't invoke the method without
+								// cache the arguments the engine won't invoke the method without;
+								// an aopbean proxy is invoked instead of this bean and may supply them itself
 								local.endpoints[local.metaInfo.uriRegex].requiredArguments[local.f.name] = [];
-								for (local.p in local.f.parameters) {
-									if (structKeyExists(local.p, "required") && isBoolean(local.p.required) && local.p.required && !structKeyExists(local.p, "default")) {
-										arrayAppend(local.endpoints[local.metaInfo.uriRegex].requiredArguments[local.f.name], local.p.name);
+								if (local.cachedBeanName == local.beanName) {
+									for (local.p in local.f.parameters) {
+										if (structKeyExists(local.p, "required") && isBoolean(local.p.required) && local.p.required && !structKeyExists(local.p, "default")) {
+											arrayAppend(local.endpoints[local.metaInfo.uriRegex].requiredArguments[local.f.name], local.p.name);
+										}
 									}
 								}
 
