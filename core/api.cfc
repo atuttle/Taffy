@@ -193,11 +193,14 @@ component hint="Your Application.cfc should extend this class" {
 		}
 
 		// API responses default to noindex; documentation is handled above.
-		local.globalHeaders = getGlobalHeaders();
-		if (structKeyExists(local.globalHeaders, "X-Robots-Tag")) {
-			addHeaders({"X-Robots-Tag": local.globalHeaders["X-Robots-Tag"]});
-		} else if (len(application._taffy.settings.robotsTag)) {
+		if (len(application._taffy.settings.robotsTag)) {
 			cfheader(name="X-Robots-Tag", value=application._taffy.settings.robotsTag);
+		}
+		local.globalHeaders = getGlobalHeaders();
+		for (local.headerName in local.globalHeaders) {
+			if (compareNoCase(local.headerName, "X-Robots-Tag") == 0) {
+				addHeaders({"X-Robots-Tag": local.globalHeaders[local.headerName]});
+			}
 		}
 
 		// get request details

@@ -65,6 +65,13 @@ component extends="testbox.system.BaseSpec" {
 				}
 			});
 
+			it("matches header names case-insensitively in case-sensitive global structs", function() {
+				for (var query in ["endpoint=/echo", "endpoint=/missing"]) {
+					var res = apiRequest(query=query, config="caseSensitive");
+					expect(res.responseHeader["X-Robots-Tag"]).toBe("all");
+				}
+			});
+
 			it("keeps the default when unrelated global headers are configured", function() {
 				var res = apiRequest(config="otherHeaders");
 				expect(res.responseHeader["X-Robots-Tag"]).toBe("noindex");

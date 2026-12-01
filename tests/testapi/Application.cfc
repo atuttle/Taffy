@@ -30,6 +30,10 @@ component extends="taffy.core.api" {
 			case "global":
 				variables.framework.globalHeaders = {"x-robots-tag": "all, nofollow"};
 				break;
+			case "caseSensitive":
+				variables.framework.globalHeaders = structNew("casesensitive");
+				variables.framework.globalHeaders["x-robots-tag"] = "all";
+				break;
 			case "otherHeaders":
 				variables.framework.globalHeaders = {"X-Test-Header": "present"};
 				break;
