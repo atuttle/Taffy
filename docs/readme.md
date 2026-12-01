@@ -13,9 +13,9 @@ Content negotiation, caching hooks, CORS, JSONP, an interactive dashboard,
 OpenAPI JSON, and custom serializers — all included.
 
 <p class="cta-row">
-  <a class="btn btn-primary" href="https://github.com/atuttle/Taffy/archive/v4.0.1.zip">Download v4.0.1</a>
+  <a class="btn btn-primary" href="https://github.com/atuttle/Taffy/archive/v4.1.0.zip">Download v4.1.0</a>
   <a class="btn btn-secondary" href="#/?id=quickstart-your-first-api">Quickstart &rarr;</a>
-  <a class="btn btn-secondary" href="#/4.0.1">Read the Docs</a>
+  <a class="btn btn-secondary" href="#/4.1.0">Read the Docs</a>
 </p>
 
 ## Why Taffy?
@@ -87,10 +87,10 @@ Add `taffy_uri="/hello/{name}"` — now `name` is an argument.
 
 ## Current Release
 
-> **Taffy 4.0.1** is the latest stable release.
-> [Release notes](https://github.com/atuttle/Taffy/releases/tag/v4.0.1) ·
-> [Download](https://github.com/atuttle/Taffy/archive/v4.0.1.zip) ·
-> [Docs](4.0.1.md)
+> **Taffy 4.1.0** is the latest stable release.
+> [Release notes](https://github.com/atuttle/Taffy/releases/tag/v4.1.0) ·
+> [Download](https://github.com/atuttle/Taffy/archive/v4.1.0.zip) ·
+> [Docs](4.1.0.md)
 
 ## All Versions
 
@@ -103,7 +103,8 @@ older version, the docs that shipped with it still work.
 ### Taffy 4.x
 
 <ul class="version-grid">
-  <li class="current"><a href="#/4.0.1">v4.0.1</a></li>
+  <li class="current"><a href="#/4.1.0">v4.1.0</a></li>
+  <li><a href="#/4.0.1">v4.0.1</a></li>
   <li><a href="#/4.0.0">v4.0.0</a></li>
 </ul>
 
