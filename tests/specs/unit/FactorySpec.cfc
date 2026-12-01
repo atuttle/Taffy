@@ -31,6 +31,7 @@ component extends="testbox.system.BaseSpec" {
 
 				it("should return false for non-existent bean", function() {
 					expect(factory.beanExists("nonExistent")).toBeFalse();
+					expect(factory.beanExists("nonExistent", true, true)).toBeFalse();
 					expect(factory.containsBean("nonExistent")).toBeFalse();
 				});
 
@@ -150,9 +151,68 @@ component extends="testbox.system.BaseSpec" {
 
 					// beanExists with includeExternal=true should find external beans
 					expect(factory.beanExists("externalBean", true, true)).toBeTrue();
+					expect(factory.getBean("externalBean").source).toBe("external");
 				});
 
 			});
+
+			describe(title="With full null support", body=function() {
+
+				beforeEach(function() {
+					variables.originalNullSupport = getApplicationSettings().nullSupport;
+					// Pass Lucee-only attributes dynamically so ACF can compile this spec.
+					cfapplication(attributeCollection={ action: "update", nullSupport: true });
+					variables.factory = new core.factory();
+				});
+
+				afterEach(function() {
+					cfapplication(attributeCollection={ action: "update", nullSupport: variables.originalNullSupport });
+				});
+
+				it("should leave an omitted external factory unconfigured", function() {
+					expect(structKeyExists(factory, "externalBeanFactory")).toBeFalse();
+					expect(factory.beanExists("missing", true, true)).toBeFalse();
+				});
+
+				it("should leave an explicitly null external factory unconfigured", function() {
+					factory = new core.factory(javaCast("null", ""));
+					expect(structKeyExists(factory, "externalBeanFactory")).toBeFalse();
+					expect(factory.beanExists("missing", true, true)).toBeFalse();
+				});
+
+				it("should ignore a null external factory during lookup", function() {
+					factory.externalBeanFactory = javaCast("null", "");
+					expect(structKeyExists(factory, "externalBeanFactory")).toBeTrue();
+					expect(factory.beanExists("missing", true, true)).toBeFalse();
+					expect(function() {
+						factory.getBean("missing");
+					}).toThrow("Taffy.Factory.BeanNotFound");
+				});
+
+				it("should load resources with optional setters and properties without an external factory", function() {
+					var resourcesPath = expandPath("/tests/fixtures/factory");
+					var taffyRef = { status: { skippedResources: [] } };
+					factory.loadBeansFromPath(
+						beanPath=resourcesPath,
+						resourcesPath="tests.fixtures.factory",
+						resourcesBasePath=resourcesPath,
+						taffyRef=taffyRef
+					);
+					expect(factory.beanExists("OptionalDependenciesResource")).toBeTrue();
+					expect(arrayLen(taffyRef.status.skippedResources)).toBe(0);
+				});
+
+				it("should still retrieve beans from a configured external factory", function() {
+					factory.init({
+						containsBean: function(beanName) { return beanName == "externalBean"; },
+						getBean: function(beanName) { return { source: "external" }; }
+					});
+					expect(factory.beanExists("externalBean", true, true)).toBeTrue();
+					expect(factory.getBean("externalBean").source).toBe("external");
+					expect(factory.beanExists("missing", true, true)).toBeFalse();
+				});
+
+			}, skip=!structKeyExists(server, "lucee"));
 
 		});
 
