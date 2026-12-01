@@ -193,8 +193,9 @@ component extends="testbox.system.BaseSpec" {
 
 			describe("Version", function() {
 
-				it("should report version 4.0.0", function() {
-					expect(application._taffy.version).toBe("4.0.0");
+				it("should report the version from box.json", function() {
+					var packageInfo = deserializeJSON(fileRead(expandPath("/taffy/box.json")));
+					expect(application._taffy.version).toBe(packageInfo.version);
 				});
 
 			});
