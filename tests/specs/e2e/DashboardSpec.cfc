@@ -8,8 +8,13 @@ component extends="testbox.system.BaseSpec" {
 					cfhttp(url="http://#cgi.server_name#:#cgi.server_port#/tests/testapi/index.cfm?#view#", result="result", timeout=10);
 					expect(val(result.statusCode)).toBe(200);
 					var labels = [];
-					for (var attribute in reMatch('data-group="[^"]*"', result.fileContent)) {
+					var marker = 'data-group="';
+					var attributeStart = find(marker, result.fileContent);
+					while (attributeStart) {
+						var attributeEnd = find('"', result.fileContent, attributeStart + len(marker));
+						var attribute = mid(result.fileContent, attributeStart, attributeEnd - attributeStart + 1);
 						arrayAppend(labels, xmlParse("<resource " & attribute & " />").xmlRoot.xmlAttributes["data-group"]);
+						attributeStart = find(marker, result.fileContent, attributeEnd + 1);
 					}
 					expect(labels).toInclude('Messaging & "Mail"');
 					expect(labels).toInclude("echo");
