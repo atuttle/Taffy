@@ -78,6 +78,10 @@ jobs:
             http://localhost:8080/tests/browser/resource-groups.html \
             > tests/results/resource-groups.html 2> tests/results/browser.log
           grep -q 'data-status="passed"' tests/results/resource-groups.html
+          google-chrome --headless --no-sandbox --disable-gpu --dump-dom --timeout=30000 --virtual-time-budget=15000 \
+            http://localhost:8080/tests/browser/request-bodies.html \
+            > tests/results/request-bodies.html 2> tests/results/request-bodies-browser.log
+          grep -q 'data-status="passed"' tests/results/request-bodies.html
 
       - name: Stop Server
         if: always()
