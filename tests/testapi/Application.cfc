@@ -23,12 +23,33 @@ component extends="taffy.core.api" {
 		variables.framework.defaultResourceView = url.defaultView == "structured" ? {mode: "group"} : url.defaultView;
 	}
 
+	if (structKeyExists(url, "nullSupport")) {
+		this.name &= "_nullSupport";
+		this.nullSupport = true; // Lucee
+		this.enableNullSupport = true; // ACF
+	}
+
 	function onApplicationStart() {
 		return super.onApplicationStart();
 	}
 
 	function onRequestStart(targetPath) {
 		return super.onRequestStart(targetPath);
+	}
+
+	// Simulates auth middleware that injects the caller's identity as a resource argument.
+	function onTaffyRequest(verb, cfc, requestArguments, mimeExt, headers, methodMetadata, matchedURI) {
+		if (structKeyExists(arguments.headers, "X-User-Id")) {
+			arguments.requestArguments.userId = arguments.headers["X-User-Id"];
+		}
+		return true;
+	}
+
+	function onTaffyMissingArguments(verb, cfc, requestArguments, mimeExt, headers, methodMetadata, matchedURI, missingArguments) {
+		if (structKeyExists(arguments.headers, "X-Custom-Missing-Arguments")) {
+			return rep({ missing: arguments.missingArguments }).withStatus(422, "Unprocessable Entity");
+		}
+		return super.onTaffyMissingArguments(argumentCollection = arguments);
 	}
 
 }

@@ -933,6 +933,30 @@ Use this method inside onTaffyRequest when you want to _abort_ the request with 
 
 Use this method inside onTaffyRequest when you want to _abort_ the request with nothing in the response body. You may chain a call to **withStatus** to set the response status code, just as if you were in a resource CFC.
 
+#### onTaffyMissingArguments()
+
+**Available in:** Taffy 4.1+<br/>
+**Parameters:**
+
+- **verb**, **cfc**, **requestArguments**, **mimeExt**, **headers**, **methodMetadata**, **matchedURI** - Refer to [onTaffyRequest](#ontaffyrequest) for details.
+- **missingArguments (array)** - The names of the missing arguments, in the order the resource method declares them.
+
+Before calling a resource method, Taffy checks that the request arguments include every argument the method declares as `required` without a default. This happens after [onTaffyRequest](#ontaffyrequest), so arguments you add there count. Unless null support is enabled, a `null` value (such as JSON `null`) counts as missing. If any are missing, Taffy returns the result of this method instead of calling the resource. By default that's a `400 Bad Request`:
+
+```json
+{ "error": "The following required fields were missing from your request: name, email" }
+```
+
+Override this method in your Application.cfc to change that response, for example to match your API's error format. It must return the result of **[noData()](#nodata)** or **[representationOf()](#representationof)**.
+
+```cfscript
+function onTaffyMissingArguments(verb, cfc, requestArguments, mimeExt, headers, methodMetadata, matchedURI, missingArguments) {
+	return rep({ errors: arguments.missingArguments }).withStatus(422);
+}
+```
+
+Taffy only does this when the CFML engine would refuse the call. With null support enabled, Adobe ColdFusion passes `null` for a missing required argument, so Taffy calls the resource as before. Taffy doesn't check argument types; a type mismatch is still an exception.
+
 #### onTaffyRequest()
 
 **Parameters:**

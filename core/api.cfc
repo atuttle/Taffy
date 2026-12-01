@@ -23,6 +23,17 @@ component hint="Your Application.cfc should extend this class" {
 		return true;
 	}
 
+	/**
+	 * onTaffyMissingArguments is called instead of the resource method when the request (after onTaffyRequest) lacks
+	 * arguments that the method requires and has no default for. Override it to customize the response.
+	 * It MUST return a representation object.
+	 */
+	function onTaffyMissingArguments(verb, cfc, requestArguments, mimeExt, headers, methodMetadata, matchedURI, missingArguments) output="false" {
+		return representationOf({
+			"error": "The following required fields were missing from your request: " & arrayToList(arguments.missingArguments, ", ")
+		}).withStatus(400, "Bad Request");
+	}
+
 	// override these functions to implement caching hooks
 	function validCacheExists(cacheKey) output="false" {
 		return false;
@@ -298,7 +309,19 @@ component hint="Your Application.cfc should extend this class" {
 				}
 			} else {
 				// send request to service
-				if (structKeyExists(_taffyRequest.matchDetails.methods, _taffyRequest.verb)) {
+				local.missingArguments = getMissingArguments(_taffyRequest.matchDetails, _taffyRequest.method, _taffyRequest.requestArguments);
+				if (arrayLen(local.missingArguments)) {
+					_taffyRequest.result = onTaffyMissingArguments(
+						_taffyRequest.verb,
+						_taffyRequest.matchDetails.beanName,
+						_taffyRequest.requestArguments,
+						_taffyRequest.returnMimeExt,
+						_taffyRequest.headers,
+						_taffyRequest.methodMetadata,
+						local.parsed.matchDetails.srcUri,
+						local.missingArguments
+					);
+				} else if (structKeyExists(_taffyRequest.matchDetails.methods, _taffyRequest.verb)) {
 					// check the cache before we call the resource
 					m.cacheCheckTime = getTickCount();
 					local.cacheKey = getCacheKey(
@@ -1056,6 +1079,38 @@ component hint="Your Application.cfc should extend this class" {
 		return local.returnData;
 	}
 
+	private array function getMissingArguments(required struct endpoint, required string method, required struct requestArguments) output="false" {
+		var missing = [];
+		// endpoints cached before an in-place upgrade have no requiredArguments until the next reload
+		if (!structKeyExists(arguments.endpoint, "requiredArguments") || !structKeyExists(arguments.endpoint.requiredArguments, arguments.method)) {
+			return missing;
+		}
+		for (var name in arguments.endpoint.requiredArguments[arguments.method]) {
+			// without null support, structKeyExists is false for a null value, and the engine treats it as not passed
+			if (!structKeyExists(arguments.requestArguments, name)) {
+				arrayAppend(missing, name);
+			}
+		}
+		if (arrayLen(missing) && !engineEnforcesRequiredArguments()) {
+			return [];
+		}
+		return missing;
+	}
+
+	// With null support enabled, ACF passes null for a required argument missing from an argumentCollection instead of
+	// throwing; leave that to the resource. The probe must use argumentCollection: ACF throws for a direct call either way.
+	private boolean function engineEnforcesRequiredArguments() output="false" {
+		try {
+			requiredArgumentProbe(argumentCollection = {});
+		} catch (any e) {
+			return true;
+		}
+		return false;
+	}
+
+	private void function requiredArgumentProbe(required value) output="false" {
+	}
+
 	private string function guessResourcesPath() output="false" hint="used to try and figure out the absolute path of the /resources folder even though this file may not be in the web root" {
 		var local = {};
 		// if /resources has been explicitly defined in an server/application mapping, it should take precedence
@@ -1181,7 +1236,7 @@ component hint="Your Application.cfc should extend this class" {
 
 						throwExceptionIfURIDoesntBeginWithForwardSlash(local.uri, local.beanName);
 
-						local.endpoints[local.metaInfo.uriRegex] = { beanName = local.cachedBeanName, tokens = local.metaInfo.tokens, methods = {}, srcURI = local.uri };
+						local.endpoints[local.metaInfo.uriRegex] = { beanName = local.cachedBeanName, tokens = local.metaInfo.tokens, methods = {}, srcURI = local.uri, requiredArguments = {} };
 						if (structKeyExists(local.cfcMetadata, "functions")) {
 							for (local.f in local.cfcMetadata.functions) {
 								if (local.f.name == "get" || local.f.name == "post" || local.f.name == "put" || local.f.name == "patch" || local.f.name == "delete" || local.f.name == "head" || local.f.name == "options") {
@@ -1192,6 +1247,14 @@ component hint="Your Application.cfc should extend this class" {
 									local.endpoints[local.metaInfo.uriRegex].methods[local.f["taffy:verb"]] = local.f.name;
 								} else if (structKeyExists(local.f, "taffy_verb")) {
 									local.endpoints[local.metaInfo.uriRegex].methods[local.f["taffy_verb"]] = local.f.name;
+								}
+
+								// cache the arguments the engine won't invoke the method without
+								local.endpoints[local.metaInfo.uriRegex].requiredArguments[local.f.name] = [];
+								for (local.p in local.f.parameters) {
+									if (structKeyExists(local.p, "required") && isBoolean(local.p.required) && local.p.required && !structKeyExists(local.p, "default")) {
+										arrayAppend(local.endpoints[local.metaInfo.uriRegex].requiredArguments[local.f.name], local.p.name);
+									}
 								}
 
 								// cache any extra function metadata for use in onTaffyRequest
