@@ -177,6 +177,15 @@ component hint="Your Application.cfc should extend this class" {
 
 	// short-circuit logic
 	function onRequest(required string targetPage) output="true" returntype="boolean" {
+		// finally also runs after abort and errors, unlike onRequestEnd
+		try {
+			return handleTaffyRequest(arguments.targetPage);
+		} finally {
+			deleteMultipartTempFiles();
+		}
+	}
+
+	private boolean function handleTaffyRequest(required string targetPage) output="true" {
 		var _taffyRequest = {};
 		var local = {};
 		var m = "";
@@ -774,7 +783,10 @@ component hint="Your Application.cfc should extend this class" {
 		requestObj.contentType = cgi.content_type;
 		if (len(requestObj.body) && requestObj.body != "null") {
 			if (findNoCase("multipart/form-data", requestObj.contentType)) {
-				// do nothing, to support the way lucee handles multipart requests (just avoids the error condition below)
+				// the engine usually parses multipart into the form scope, but Adobe ColdFusion only does so for POST
+				if (structIsEmpty(form)) {
+					requestObj.bodyArgs = parseMultipartBody(getHTTPRequestData().content, requestObj.contentType);
+				}
 				requestObj.queryString = cgi.query_string;
 			} else {
 				if (contentTypeIsSupported(requestObj.contentType)) {
@@ -961,6 +973,110 @@ component hint="Your Application.cfc should extend this class" {
 			body = charsetEncode(body, "UTF-8");
 		}
 		return body;
+	}
+
+	private struct function parseMultipartBody(required any body, required string contentType) output="false" hint="Parses multipart/form-data the engine left out of the form scope. File fields become temp file paths, like POST uploads." {
+		var local = {};
+		local.result = {};
+		local.crlf = chr(13) & chr(10);
+
+		// walk the parameters in order so a quoted value can't hide or fake the boundary
+		local.boundary = "";
+		for (local.param in reMatch(';\s*[^=;\s]+\s*=\s*("[^"]*"|[^;]*)', arguments.contentType)) {
+			if (reFindNoCase('^;\s*boundary\s*=', local.param)) {
+				local.boundary = replace(trim(reReplaceNoCase(local.param, '^;\s*boundary\s*=\s*', '')), '"', "", "all");
+				break;
+			}
+		}
+		if (!len(local.boundary)) {
+			return local.result;
+		}
+		local.delimiter = local.crlf & "--" & local.boundary;
+
+		// ISO-8859-1 maps each byte to one character, so file bytes survive the round trip.
+		// The leading CRLF lets the first delimiter match like the others.
+		local.raw = local.crlf & charsetEncode(arguments.body, "ISO-8859-1");
+
+		if (!structKeyExists(request, "_taffyMultipartTempFiles")) {
+			request._taffyMultipartTempFiles = [];
+		}
+
+		local.pos = find(local.delimiter, local.raw);
+		while (local.pos > 0) {
+			local.partStart = local.pos + len(local.delimiter);
+			// "--" after a delimiter closes the body
+			if (mid(local.raw, local.partStart, 2) == "--") {
+				break;
+			}
+			local.lineEnd = find(local.crlf, local.raw, local.partStart);
+			if (local.lineEnd == 0) {
+				break;
+			}
+			local.partStart = local.lineEnd + 2;
+			local.pos = find(local.delimiter, local.raw, local.partStart);
+			if (local.pos == 0) {
+				break;
+			}
+
+			local.headerEnd = find(local.crlf & local.crlf, local.raw, local.partStart);
+			if (local.headerEnd == 0 || local.headerEnd + 4 > local.pos) {
+				continue;
+			}
+			local.headers = charsetEncode(charsetDecode(mid(local.raw, local.partStart, local.headerEnd - local.partStart), "ISO-8859-1"), "UTF-8");
+			local.content = mid(local.raw, local.headerEnd + 4, local.pos - local.headerEnd - 4);
+
+			// name and filename come from Content-Disposition only; other headers can carry their own name="..."
+			// unfold continuation lines first so a wrapped header stays whole
+			local.headers = reReplace(local.headers, "\r\n[ \t]+", " ", "all");
+			local.disposition = reMatchNoCase('(^|\n)content-disposition:[^\r\n]*', local.headers);
+			if (!arrayLen(local.disposition)) {
+				continue;
+			}
+			local.disposition = local.disposition[1];
+			local.nameMatch = reFindNoCase('[;\s]name="([^"]*)"', local.disposition, 1, true);
+			if (local.nameMatch.pos[1] == 0) {
+				continue;
+			}
+			local.name = mid(local.disposition, local.nameMatch.pos[2], local.nameMatch.len[2]);
+
+			local.fileMatch = reFindNoCase('[;\s]filename="([^"]*)"', local.disposition, 1, true);
+			if (local.fileMatch.pos[1] == 0) {
+				local.value = charsetEncode(charsetDecode(local.content, "ISO-8859-1"), "UTF-8");
+			} else if (local.fileMatch.len[2] == 0) {
+				// file input submitted without a file
+				local.value = "";
+			} else {
+				local.value = getTempDirectory() & createUUID() & ".tmp";
+				arrayAppend(request._taffyMultipartTempFiles, local.value);
+				fileWrite(local.value, charsetDecode(local.content, "ISO-8859-1"));
+			}
+
+			// like the engines' form scope: join repeated names with commas, skipping empty values
+			if (!structKeyExists(local.result, local.name) || !len(local.result[local.name])) {
+				local.result[local.name] = local.value;
+			} else if (len(local.value)) {
+				local.result[local.name] &= "," & local.value;
+			}
+		}
+
+		return local.result;
+	}
+
+	private void function deleteMultipartTempFiles() output="false" {
+		var local = {};
+		if (!structKeyExists(request, "_taffyMultipartTempFiles")) {
+			return;
+		}
+		for (local.tempFile in request._taffyMultipartTempFiles) {
+			try {
+				if (fileExists(local.tempFile)) {
+					fileDelete(local.tempFile);
+				}
+			} catch (any e) {
+				// best effort, like the engine's own upload cleanup
+			}
+		}
+		structDelete(request, "_taffyMultipartTempFiles");
 	}
 
 	private function contentTypeIsSupported(string contentType) output="false" {
