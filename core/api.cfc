@@ -954,11 +954,17 @@ component hint="Your Application.cfc should extend this class" {
 		local.result = {};
 		local.crlf = chr(13) & chr(10);
 
-		local.boundary = reMatchNoCase('(^|[;\s])boundary=("[^"]+"|[^;\s]+)', arguments.contentType);
-		if (!arrayLen(local.boundary)) {
+		// walk the parameters in order so a quoted value can't hide or fake the boundary
+		local.boundary = "";
+		for (local.param in reMatch(';\s*[^=;\s]+\s*=\s*("[^"]*"|[^;]*)', arguments.contentType)) {
+			if (reFindNoCase('^;\s*boundary\s*=', local.param)) {
+				local.boundary = replace(trim(reReplaceNoCase(local.param, '^;\s*boundary\s*=\s*', '')), '"', "", "all");
+				break;
+			}
+		}
+		if (!len(local.boundary)) {
 			return local.result;
 		}
-		local.boundary = replace(reReplaceNoCase(local.boundary[1], '^[;\s]*boundary=', ''), '"', "", "all");
 		local.delimiter = local.crlf & "--" & local.boundary;
 
 		// ISO-8859-1 maps each byte to one character, so file bytes survive the round trip.
