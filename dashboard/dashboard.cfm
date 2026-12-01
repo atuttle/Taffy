@@ -357,7 +357,7 @@
 													<cfset local.functions = arrayNew(1) />
 												</cfif>
 
-												<!--- only save body templates for POST & PUT --->
+												<!--- only save body templates for POST, PUT & PATCH --->
 												<cfloop from="1" to="#arrayLen(local.functions)#" index="local.f">
 													<cfif local.functions[local.f].name eq "POST" or local.functions[local.f].name eq "PUT" or local.functions[local.f].name eq "PATCH">
 														<cfset local.args = {} />
@@ -367,7 +367,22 @@
 															<cfif structKeyExists(local.paramAttributes, "taffy_docs_hide") OR structKeyExists(local.paramAttributes, "taffy:docs:hide") OR structKeyExists(local.paramAttributes, "taffy_dashboard_hide") OR structKeyExists(local.paramAttributes, "taffy:dashboard:hide")>
 																<cfscript>continue;</cfscript>
 															</cfif>
-															<cfif not structKeyExists(local.paramAttributes,"type")>
+															<cfif structKeyExists(local.paramAttributes, "default")>
+																<!--- Expression defaults must be evaluated by CFML, not sent as metadata text. --->
+																<cfif isSimpleValue(local.paramAttributes.default) AND local.paramAttributes.default eq "[runtime expression]">
+																	<cfscript>continue;</cfscript>
+																</cfif>
+																<cfset local.args[local.paramAttributes.name] = local.paramAttributes.default />
+																<!--- Some engines expose numeric/boolean defaults as strings. Preserve their JSON types. --->
+																<cfif structKeyExists(local.paramAttributes, "type") AND local.paramAttributes.type eq "numeric">
+																	<cfset local.args[local.paramAttributes.name] = local.paramAttributes.default + 0 />
+																<cfelseif structKeyExists(local.paramAttributes, "type") AND local.paramAttributes.type eq "boolean">
+																	<cfset local.args[local.paramAttributes.name] = javacast("boolean", local.paramAttributes.default) />
+																</cfif>
+															<cfelseif not structKeyExists(local.paramAttributes, "required") OR not local.paramAttributes.required>
+																<!--- Omit optional inputs: JSON null does not mean absence in every null-support mode. --->
+																<cfscript>continue;</cfscript>
+															<cfelseif not structKeyExists(local.paramAttributes,"type")>
 																<cfset local.args[local.paramAttributes.name] = '' />
 															<cfelseif local.paramAttributes.type eq 'struct'>
 																<cfset local.args[local.paramAttributes.name] = structNew() />
@@ -388,7 +403,7 @@
 														<!--- save to page JS for runtime reference --->
 														<script>
 															taffy.resources['#local.resourceHTTPID#'] = taffy.resources['#local.resourceHTTPID#'] || {};
-															taffy.resources['#local.resourceHTTPID#']['#lcase(local.functions[local.f].name)#'] = #serializeJson(local.args)#;
+															taffy.resources['#local.resourceHTTPID#']['#lcase(local.functions[local.f].name)#'] = #replace(serializeJson(local.args), "<", "\u003c", "all")#;
 														</script>
 													</cfif>
 												</cfloop>
