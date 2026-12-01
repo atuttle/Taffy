@@ -20,7 +20,7 @@
 	</cfcase>
 
 	<cfdefaultcase>
-		<cfheader statuscode="404" statustext="Not Found" />
+		<cfheader attributeCollection="#{statuscode: 404, statustext: 'Not Found'}#" />
 		<cfcontent reset="true" /><cfabort />
 	</cfdefaultcase>
 

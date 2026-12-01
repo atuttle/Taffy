@@ -1237,6 +1237,8 @@ return streamFile("kittens/cuteness.pdf").withMime("application/pdf");
 
 This special method _**requires**_ the use of either **noData** or **representationOf**. It sets the HTTP Status Code of the return. Additional use of **withHeaders** optional.
 
+Adobe ColdFusion 2025 [removed support for custom HTTP status text](https://helpx.adobe.com/coldfusion/cfml-reference/coldfusion-tags/tags-g-h/cfheader.html). The numeric status code is still returned.
+
 _If you do not specify a return status code, Taffy will always return status code 200 (OK) by default._
 
 ```cfscript

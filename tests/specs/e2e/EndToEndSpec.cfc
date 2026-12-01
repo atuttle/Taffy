@@ -31,18 +31,23 @@ component extends="testbox.system.BaseSpec" {
 			}
 		}
 
-		result.data = {};
+		// ACF's HTTP result is not always mutable and has no status_code key.
+		var response = {
+			status_code: val(result.statusCode),
+			responseheader: result.responseHeader,
+			data: {}
+		};
 		if (structKeyExists(result, "fileContent")) {
-			var body = result.fileContent;
-			if (!isSimpleValue(body)) {
-				body = toString(body);
+			var responseBody = result.fileContent;
+			if (!isSimpleValue(responseBody)) {
+				responseBody = toString(responseBody);
 			}
-			body = trim(body);
-			if (len(body) && isJSON(body)) {
-				result.data = deserializeJSON(body);
+			responseBody = trim(responseBody);
+			if (len(responseBody) && isJSON(responseBody)) {
+				response.data = deserializeJSON(responseBody);
 			}
 		}
-		return result;
+		return response;
 	}
 
 	function run() {
