@@ -30,6 +30,10 @@ Supported versions get priority for bug fixes. No promises are made to fix bugs 
 
 If you're on an unsupported version, upgrade is not an option in your case, and you still have an isolatable and reproducible bug, [contact me][5] to discuss further options.
 
+### Adobe ColdFusion Support
+
+Support for Adobe ColdFusion (ACF) 2016 and 2018 is **deprecated**. Both remain supported in Taffy 4.x, but support will be removed in **Taffy v5.0.0**. Upgrade to **ACF 2021 or later** before upgrading to Taffy v5.0.0.
+
 ## Documentation
 
 Primary documentation is available at [docs.taffy.io](https://docs.taffy.io), with a few of the more detailed guides remaining [in the wiki][3] for now.

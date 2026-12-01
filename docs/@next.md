@@ -8,6 +8,10 @@ The REST Web Service framework for ColdFusion and Lucee
 - [GitHub](https://github.com/atuttle/Taffy)
 - Join us in the **#taffy** chat room on the [CFML Slack](https://cfml-slack.herokuapp.com/)
 
+## Adobe ColdFusion Support
+
+Support for Adobe ColdFusion (ACF) 2016 and 2018 is **deprecated**. Both remain supported in Taffy 4.x, but support will be removed in **Taffy v5.0.0**. Upgrade to **ACF 2021 or later** before upgrading to Taffy v5.0.0.
+
 ## Quickstart: Your First API
 
 **Application.cfc:**
