@@ -47,6 +47,10 @@ OpenAPI JSON, and custom serializers — all included.
   </li>
 </ul>
 
+## Adobe ColdFusion Support
+
+Support for Adobe ColdFusion (ACF) 2016 and 2018 is **deprecated**. Both remain supported in Taffy 4.x, but support will be removed in **Taffy v5.0.0**. Upgrade to **ACF 2021 or later** before upgrading to Taffy v5.0.0.
+
 ## Quickstart: Your First API
 
 Three files. That's the whole API.
