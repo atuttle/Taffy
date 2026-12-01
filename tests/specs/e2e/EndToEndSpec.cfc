@@ -84,6 +84,36 @@ component extends="testbox.system.BaseSpec" {
 
 			});
 
+			describe("Empty URI tokens", function() {
+
+				it("should keep later tokens in place when a middle token is empty", function() {
+					var res = apiRequest("/pizza//topping/olives");
+					expect(res.status_code).toBe(200);
+					expect(res.data.crust).toBe("");
+					expect(res.data.topping).toBe("olives");
+				});
+
+				it("should pass an empty trailing token", function() {
+					var res = apiRequest("/pizza/thin/topping/");
+					expect(res.status_code).toBe(200);
+					expect(res.data.crust).toBe("thin");
+					expect(res.data.topping).toBe("");
+				});
+
+				it("should not mistake a format suffix for a token after an empty token", function() {
+					var res = apiRequest("/pizza//topping/olives.json");
+					expect(res.status_code).toBe(200);
+					expect(res.data.crust).toBe("");
+					expect(res.data.topping).toBe("olives");
+				});
+
+				it("should still enforce a token's pattern", function() {
+					var res = apiRequest("/pizza/42/topping/olives");
+					expect(res.status_code).toBe(404);
+				});
+
+			});
+
 			describe("POST requests", function() {
 
 				it("should return 201 Created", function() {

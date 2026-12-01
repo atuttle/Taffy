@@ -109,7 +109,7 @@ component extends="testbox.system.BaseSpec" {
 
 				it("should extract token values from matched URI", function() {
 					var uriConfig = makePublic(api, "convertURItoRegex").convertURItoRegex("/users/{id}");
-					var matchResult = reFindNoSuck(uriConfig.uriRegex, "/users/123");
+					var matchResult = makePublic(api, "reFindNoSuck").reFindNoSuck(uriConfig.uriRegex, "/users/123");
 					expect(matchResult).toBeArray();
 					expect(arrayLen(matchResult)).toBeGTE(1);
 					expect(matchResult[1]).toBe("123");
@@ -117,10 +117,53 @@ component extends="testbox.system.BaseSpec" {
 
 				it("should extract multiple token values", function() {
 					var uriConfig = makePublic(api, "convertURItoRegex").convertURItoRegex("/users/{userId}/orders/{orderId}");
-					var matchResult = reFindNoSuck(uriConfig.uriRegex, "/users/42/orders/99");
+					var matchResult = makePublic(api, "reFindNoSuck").reFindNoSuck(uriConfig.uriRegex, "/users/42/orders/99");
 					expect(arrayLen(matchResult)).toBeGTE(2);
 					expect(matchResult[1]).toBe("42");
 					expect(matchResult[2]).toBe("99");
+				});
+
+			});
+
+			describe("buildRequestArguments()", function() {
+
+				it("should pass an empty string for an empty token its pattern allows", function() {
+					var args = buildArgs("/pizza/{topping:[a-z]*}", "/pizza/");
+					expect(args.topping).toBe("");
+					expect(args).notToHaveKey("_taffy_mime");
+				});
+
+				it("should keep later tokens in place when a middle token is empty", function() {
+					var args = buildArgs("/pizza/{crust:[a-z]*}/topping/{topping}", "/pizza//topping/olives");
+					expect(args.crust).toBe("");
+					expect(args.topping).toBe("olives");
+					expect(args).notToHaveKey("_taffy_mime");
+				});
+
+				it("should read a format suffix after an empty token as the format", function() {
+					var args = buildArgs("/pizza/{crust:[a-z]*}/topping/{topping}", "/pizza//topping/olives.json");
+					expect(args.crust).toBe("");
+					expect(args.topping).toBe("olives");
+					expect(args._taffy_mime).toBe("json");
+
+					args = buildArgs("/pizza/{topping:[a-z]*}", "/pizza/.json");
+					expect(args.topping).toBe("");
+					expect(args._taffy_mime).toBe(".json");
+				});
+
+				it("should leave default tokens and format suffixes unchanged", function() {
+					var args = buildArgs("/pizza/{topping}", "/pizza/pepperoni.json");
+					expect(args.topping).toBe("pepperoni");
+					expect(args._taffy_mime).toBe("json");
+
+					args = buildArgs("/pizza/{topping}", "/pizza/pepperoni");
+					expect(args.topping).toBe("pepperoni");
+					expect(args).notToHaveKey("_taffy_mime");
+				});
+
+				it("should not match an empty default token", function() {
+					var result = makePublic(api, "convertURItoRegex").convertURItoRegex("/pizza/{topping}");
+					expect(reFindNoCase(result.uriRegex, "/pizza/")).toBe(0);
 				});
 
 			});
@@ -145,25 +188,9 @@ component extends="testbox.system.BaseSpec" {
 
 	}
 
-	/**
-	 * Reimplementation of reFindNoSuck for testing
-	 */
-	private function reFindNoSuck(required string pattern, required string data, numeric startPos = 1) {
-		var local = {};
-		local.awesome = [];
-		local.sucky = reFindNoCase(arguments.pattern, arguments.data, arguments.startPos, true);
-		if (!isArray(local.sucky.len) || arrayLen(local.sucky.len) == 0) {
-			return [];
-		}
-		for (local.i = 1; local.i <= arrayLen(local.sucky.len); local.i++) {
-			if (local.sucky.len[local.i] > 0 && local.sucky.pos[local.i] > 0) {
-				local.matchBody = mid(arguments.data, local.sucky.pos[local.i], local.sucky.len[local.i]);
-				if (local.matchBody != arguments.data) {
-					arrayAppend(local.awesome, local.matchBody);
-				}
-			}
-		}
-		return local.awesome;
+	private struct function buildArgs(required string uri, required string requestedURI) {
+		var endpoint = makePublic(api, "convertURItoRegex").convertURItoRegex(arguments.uri);
+		return makePublic(api, "buildRequestArguments").buildRequestArguments(endpoint.uriRegex, endpoint.tokens, arguments.requestedURI, "", {});
 	}
 
 }

@@ -1625,10 +1625,11 @@ component hint="Your Application.cfc should extend this class" {
 			return [];
 		} // handle no match at all
 		for (local.i = 1; local.i <= arrayLen(local.sucky.len); local.i++) {
-			// if there's a match with pos 0 & length 0, that means the mime type was not specified
-			if (local.sucky.len[local.i] > 0 && local.sucky.pos[local.i] > 0) {
+			// pos 0 means the group took no part in the match (e.g. no mime type was specified);
+			// a group that matched an empty string still has a position, and keeping it holds its token's place
+			if (local.sucky.pos[local.i] > 0) {
 				// don't include the group that matches the entire pattern
-				local.matchBody = mid(arguments.data, local.sucky.pos[local.i], local.sucky.len[local.i]);
+				local.matchBody = local.sucky.len[local.i] > 0 ? mid(arguments.data, local.sucky.pos[local.i], local.sucky.len[local.i]) : "";
 				if (local.matchBody != arguments.data) {
 					arrayAppend(local.awesome, local.matchBody);
 				}
