@@ -994,7 +994,9 @@ component hint="Your Application.cfc should extend this class" {
 			local.content = mid(local.raw, local.headerEnd + 4, local.pos - local.headerEnd - 4);
 
 			// name and filename come from Content-Disposition only; other headers can carry their own name="..."
-			local.disposition = reMatchNoCase('content-disposition:[^\r\n]*', local.headers);
+			// unfold continuation lines first so a wrapped header stays whole
+			local.headers = reReplace(local.headers, "\r\n[ \t]+", " ", "all");
+			local.disposition = reMatchNoCase('(^|\n)content-disposition:[^\r\n]*', local.headers);
 			if (!arrayLen(local.disposition)) {
 				continue;
 			}
