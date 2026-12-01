@@ -8,5 +8,5 @@ A full REST API in a single file. Opinionated defaults. Zero boilerplate.
 Content negotiation, CORS, an interactive dashboard, and OpenAPI JSON — included.
 
 [Get Started](#quickstart-your-first-api)
-[Download v4.0.1](https://github.com/atuttle/Taffy/archive/v4.0.1.zip)
+[Download v4.1.0](https://github.com/atuttle/Taffy/archive/v4.1.0.zip)
 [GitHub &#8599;](https://github.com/atuttle/Taffy)
