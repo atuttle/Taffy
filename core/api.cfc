@@ -166,6 +166,15 @@ component hint="Your Application.cfc should extend this class" {
 
 	// short-circuit logic
 	function onRequest(required string targetPage) output="true" returntype="boolean" {
+		// finally also runs after abort and errors, unlike onRequestEnd
+		try {
+			return handleTaffyRequest(arguments.targetPage);
+		} finally {
+			deleteMultipartTempFiles();
+		}
+	}
+
+	private boolean function handleTaffyRequest(required string targetPage) output="true" {
 		var _taffyRequest = {};
 		var local = {};
 		var m = "";
@@ -748,7 +757,10 @@ component hint="Your Application.cfc should extend this class" {
 		requestObj.contentType = cgi.content_type;
 		if (len(requestObj.body) && requestObj.body != "null") {
 			if (findNoCase("multipart/form-data", requestObj.contentType)) {
-				// do nothing, to support the way lucee handles multipart requests (just avoids the error condition below)
+				// the engine usually parses multipart into the form scope, but Adobe ColdFusion only does so for POST
+				if (structIsEmpty(form)) {
+					requestObj.bodyArgs = parseMultipartBody(getHTTPRequestData().content, requestObj.contentType);
+				}
 				requestObj.queryString = cgi.query_string;
 			} else {
 				if (contentTypeIsSupported(requestObj.contentType)) {
@@ -935,6 +947,98 @@ component hint="Your Application.cfc should extend this class" {
 			body = charsetEncode(body, "UTF-8");
 		}
 		return body;
+	}
+
+	private struct function parseMultipartBody(required any body, required string contentType) output="false" hint="Parses multipart/form-data the engine left out of the form scope. File fields become temp file paths, like POST uploads." {
+		var local = {};
+		local.result = {};
+		local.crlf = chr(13) & chr(10);
+
+		local.boundary = reMatchNoCase('boundary=("[^"]+"|[^;\s]+)', arguments.contentType);
+		if (!arrayLen(local.boundary)) {
+			return local.result;
+		}
+		local.boundary = replace(mid(local.boundary[1], 10, len(local.boundary[1])), '"', "", "all");
+		local.delimiter = local.crlf & "--" & local.boundary;
+
+		if (!isBinary(arguments.body)) {
+			arguments.body = charsetDecode(arguments.body, "UTF-8");
+		}
+		// ISO-8859-1 maps each byte to one character, so file bytes survive the round trip.
+		// The leading CRLF lets the first delimiter match like the others.
+		local.raw = local.crlf & charsetEncode(arguments.body, "ISO-8859-1");
+
+		if (!structKeyExists(request, "_taffyMultipartTempFiles")) {
+			request._taffyMultipartTempFiles = [];
+		}
+
+		local.pos = find(local.delimiter, local.raw);
+		while (local.pos > 0) {
+			local.partStart = local.pos + len(local.delimiter);
+			// "--" after a delimiter closes the body
+			if (mid(local.raw, local.partStart, 2) == "--") {
+				break;
+			}
+			local.lineEnd = find(local.crlf, local.raw, local.partStart);
+			if (local.lineEnd == 0) {
+				break;
+			}
+			local.partStart = local.lineEnd + 2;
+			local.pos = find(local.delimiter, local.raw, local.partStart);
+			if (local.pos == 0) {
+				break;
+			}
+
+			local.headerEnd = find(local.crlf & local.crlf, local.raw, local.partStart);
+			if (local.headerEnd == 0 || local.headerEnd + 4 > local.pos) {
+				continue;
+			}
+			local.headers = charsetEncode(charsetDecode(mid(local.raw, local.partStart, local.headerEnd - local.partStart), "ISO-8859-1"), "UTF-8");
+			local.content = mid(local.raw, local.headerEnd + 4, local.pos - local.headerEnd - 4);
+
+			local.nameMatch = reFindNoCase('[;\s]name="([^"]*)"', local.headers, 1, true);
+			if (local.nameMatch.pos[1] == 0) {
+				continue;
+			}
+			local.name = mid(local.headers, local.nameMatch.pos[2], local.nameMatch.len[2]);
+
+			local.fileMatch = reFindNoCase('[;\s]filename="([^"]*)"', local.headers, 1, true);
+			if (local.fileMatch.pos[1] == 0) {
+				local.value = charsetEncode(charsetDecode(local.content, "ISO-8859-1"), "UTF-8");
+			} else if (local.fileMatch.len[2] == 0) {
+				// file input submitted without a file
+				local.value = "";
+			} else {
+				local.value = getTempDirectory() & createUUID() & ".tmp";
+				arrayAppend(request._taffyMultipartTempFiles, local.value);
+				fileWrite(local.value, charsetDecode(local.content, "ISO-8859-1"));
+			}
+
+			if (structKeyExists(local.result, local.name)) {
+				local.result[local.name] &= "," & local.value;
+			} else {
+				local.result[local.name] = local.value;
+			}
+		}
+
+		return local.result;
+	}
+
+	private void function deleteMultipartTempFiles() output="false" {
+		var local = {};
+		if (!structKeyExists(request, "_taffyMultipartTempFiles")) {
+			return;
+		}
+		for (local.tempFile in request._taffyMultipartTempFiles) {
+			try {
+				if (fileExists(local.tempFile)) {
+					fileDelete(local.tempFile);
+				}
+			} catch (any e) {
+				// best effort, like the engine's own upload cleanup
+			}
+		}
+		structDelete(request, "_taffyMultipartTempFiles");
 	}
 
 	private function contentTypeIsSupported(string contentType) output="false" {
