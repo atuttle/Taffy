@@ -155,6 +155,85 @@ component extends="testbox.system.BaseSpec" {
 
 			});
 
+			describe("Missing required arguments", function() {
+
+				it("should return 400 listing every missing required argument", function() {
+					var res = apiRequest(uri="/required/5", method="POST", body='{}');
+					expect(res.status_code).toBe(400);
+					expect(res.data.error).toBe("The following required fields were missing from your request: name, email");
+				});
+
+				it("should treat a JSON null as missing", function() {
+					var res = apiRequest(uri="/required/5", method="POST", body='{"name":null,"email":"ann@example.com"}');
+					expect(res.status_code).toBe(400);
+					expect(res.data.error).toBe("The following required fields were missing from your request: name");
+				});
+
+				it("should call the resource when required arguments are present and use declared defaults", function() {
+					var res = apiRequest(uri="/required/5", method="POST", body='{"name":"Ann","email":"ann@example.com"}');
+					expect(res.status_code).toBe(201);
+					expect(res.data.id).toBe("5");
+					expect(res.data.name).toBe("Ann");
+					expect(res.data.status).toBe("draft");
+					expect(res.data.note).toBe("");
+				});
+
+				it("should accept required arguments injected by onTaffyRequest", function() {
+					var res = apiRequest(uri="/required/5", headers={ "X-User-Id": "9" });
+					expect(res.status_code).toBe(200);
+					expect(res.data.userId).toBe("9");
+				});
+
+				it("should return 400 when onTaffyRequest does not inject a required argument", function() {
+					var res = apiRequest(uri="/required/5");
+					expect(res.status_code).toBe(400);
+					expect(res.data.error).toBe("The following required fields were missing from your request: userId");
+				});
+
+				it("should leave positional and nested argumentCollection binding to the engine", function() {
+					var nested = apiRequest(uri="/required/5", method="POST", body='{"argumentCollection":{"name":"Ann"},"email":"ann@example.com"}');
+					expect(nested.status_code).toBe(201);
+					expect(nested.data.name).toBe("Ann");
+
+					var positional = apiRequest(uri="/required/5", method="POST", body='{"2":"Ann","email":"ann@example.com"}');
+					expect(positional.status_code).toBe(201);
+					expect(positional.data.name).toBe("Ann");
+				});
+
+				it("should serve a cached response without checking arguments", function() {
+					var res = apiRequest(uri="/required/5", headers={ "X-Test-Cache-Hit": "true" });
+					expect(res.status_code).toBe(200);
+					expect(res.data.cached).toBeTrue();
+				});
+
+				it("should let the application override the response", function() {
+					var res = apiRequest(uri="/required/5", method="POST", body='{}', headers={ "X-Custom-Missing-Arguments": "true" });
+					expect(res.status_code).toBe(422);
+					expect(res.data.missing).toBe(["name", "email"]);
+				});
+
+				it("should match the engine when null support is enabled", function() {
+					var missing = apiRequest(uri="/required/5&nullSupport=true", method="POST", body='{"email":"ann@example.com"}');
+					if (structKeyExists(server, "lucee")) {
+						// Lucee still refuses to call a method without its required arguments.
+						expect(missing.status_code).toBe(400);
+						expect(missing.data.error).toBe("The following required fields were missing from your request: name");
+					} else {
+						// ACF passes null for a required argument missing from an argumentCollection.
+						expect(missing.status_code).toBe(201);
+					}
+
+					var explicitNull = apiRequest(uri="/required/5&nullSupport=true", method="POST", body='{"name":null,"email":"ann@example.com"}');
+					expect(explicitNull.status_code).toBe(201);
+				});
+
+				it("should not turn a missing argument inside the resource into a 400", function() {
+					var res = apiRequest(uri="/required/5", method="PUT", body='{}');
+					expect(res.status_code).toBe(500);
+				});
+
+			});
+
 			describe("X-HTTP-Method-Override", function() {
 
 				it("should support method tunneling via header", function() {
