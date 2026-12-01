@@ -1,0 +1,18 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "b5ed8080de49e3dab1c44d083942b02e275b3129",
+  "always-update": true,
+  "draft-pull-request": true,
+  "packages": {
+    ".": {
+      "release-type": "simple",
+      "include-component-in-tag": false,
+      "include-v-in-tag": true,
+      "extra-files": [
+        { "type": "json", "path": "box.json", "jsonpath": "$.version" },
+        { "type": "json", "path": "package.json", "jsonpath": "$.version" },
+        "core/api.cfc"
+      ]
+    }
+  }
+}

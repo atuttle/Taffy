@@ -4,7 +4,7 @@ The REST Web Service framework for ColdFusion and Lucee
 
 <a id="download" href="https://github.com/atuttle/Taffy/archive/v@version@.zip">Download Taffy @version@.zip</a>
 
-- [Release Notes](https://github.com/atuttle/testing-release-automations/releases/tag/v@version@)
+- [Release Notes](https://github.com/atuttle/Taffy/releases/tag/v@version@)
 - [GitHub](https://github.com/atuttle/Taffy)
 - Join us in the **#taffy** chat room on the [CFML Slack](https://cfml-slack.herokuapp.com/)
 

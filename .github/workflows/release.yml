@@ -1,86 +1,83 @@
-name: Release New Version
-
-# Based on: https://github.blog/2021-12-16-5-automations-every-developer-should-be-running/
+name: Release Please
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Largest semver bump of new version (major / minor / patch)"
-        required: true
-        type: choice
-        options:
-          - patch
-          - minor
-          - major
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: release-please-main
+  cancel-in-progress: false
 
 jobs:
-  bump-version:
+  release:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-
     steps:
-      # Check out the content (source branch).  Use a deploy key so that
-      # when we push changes, it will trigger the release workflow
-      # run that runs on: tag. (Using the GitHub token would
-      # not run the workflow to prevent infinite recursion.)
-      - name: Check out source
-        uses: actions/checkout@v2
+      # An existing PR must be unmergeable before Release Please rewrites it.
+      - name: Hold release PR in draft
+        uses: actions/github-script@v7
         with:
-          ssh-key: ${{ secrets.DEPLOY_KEY }}
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v2
-        with:
-          node-version: "16"
-
-      - name: Setup Git
-        run: |
-          git config user.name 'release-bot'
-          git config user.email 'adamtuttlecodes@gmail.com'
-
-      - name: bump version
-        run: npm version ${{ github.event.inputs.version }}
-
-      - name: get-npm-version
-        id: package-version
-        uses: martinbeentjes/npm-get-version-action@master
-
-      - name: Update version in api.cfc
-        run: |
-          cat core/api.cfc | sed 's/local\._taffy\.version = \"[0-9]\{1,\}\.[0-9]\{1,\}\.[0-9]\{1,\}\"/local._taffy.version = "${{ steps.package-version.outputs.current-version }}"/gi' > core/api.new.cfc
-          rm -f core/api.cfc
-          mv core/api.new.cfc core/api.cfc
-          git add core/api.cfc
-          git commit --amend --no-edit
-
-      - name: Cut a docs file for the new release
-        run: |
-          cat docs/@next.md | sed 's/@version@/${{ steps.package-version.outputs.current-version }}/gi' > docs/${{ steps.package-version.outputs.current-version }}.md
-          git add docs/${{ steps.package-version.outputs.current-version }}.md
-          cat docs/readme.md | sed 's/\<\!--new_docs_links_here--\>/\<\!--new_docs_links_here--\>\n\n- \[\v${{ steps.package-version.outputs.current-version }}]\(${{ steps.package-version.outputs.current-version }}.md\)/g' > docs/readme-next.md
-          rm -f docs/readme.md
-          mv docs/readme-next.md docs/readme.md
-          git add docs/readme.md
-          git commit --amend --no-edit
-
-      - name: Push latest version
-        run: git push origin main --follow-tags
-
-      - name: Create Release Notes
-        uses: actions/github-script@v4.0.2
-        with:
-          github-token: ${{secrets.GITHUB_TOKEN}}
           script: |
-            await github.request(`POST /repos/${{ github.repository }}/releases`, {
-              tag_name: "v${{ steps.package-version.outputs.current-version }}",
-              generate_release_notes: true
+            const { data: pulls } = await github.rest.pulls.list({
+              ...context.repo, state: 'open', base: 'main',
+              head: `${context.repo.owner}:release-please--branches--main`
             });
+            for (const pr of pulls) {
+              if (!pr.draft) {
+                await github.graphql(`mutation($id: ID!) {
+                  convertPullRequestToDraft(input: {pullRequestId: $id}) { pullRequest { id } }
+                }`, { id: pr.node_id });
+              }
+            }
 
-      - name: Tweet-trigger-publish-release
-        uses: mugi111/tweet-trigger-release@v1.1
+      - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1 (release-please 17.3.0)
+        id: release
         with:
-          consumer_key: ${{ secrets.TWITTER_CONSUMER_API_KEY }}
-          consumer_secret: ${{ secrets.TWITTER_CONSUMER_API_SECRET }}
-          access_token_key: ${{ secrets.TWITTER_ACCESS_TOKEN }}
-          access_token_secret: ${{ secrets.TWITTER_ACCESS_TOKEN_SECRET }}
-          tweet_body: "🍬 Taffy Version ${{steps.package-version.outputs.current-version}} was just released! https://github.com/atuttle/Taffy/releases/tag/v${{ steps.package-version.outputs.current-version }}"
+          target-branch: main
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      # Put the docs in the release PR so they ship in the tagged source.
+      - uses: actions/checkout@v4
+        if: steps.release.outputs.pr != ''
+        with:
+          ref: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
+
+      - uses: actions/setup-node@v4
+        if: steps.release.outputs.pr != ''
+        with:
+          node-version: '22'
+
+      - name: Snapshot release documentation
+        if: steps.release.outputs.pr != ''
+        run: |
+          node .github/scripts/snapshot-release-docs.cjs
+          git add docs
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "chore: snapshot release documentation"
+            git push
+          fi
+
+      - name: Mark release PR ready
+        if: steps.release.outputs.pr != ''
+        uses: actions/github-script@v7
+        env:
+          RELEASE_PR: ${{ fromJSON(steps.release.outputs.pr).number }}
+        with:
+          script: |
+            const { data: pr } = await github.rest.pulls.get({
+              ...context.repo, pull_number: Number(process.env.RELEASE_PR)
+            });
+            if (pr.draft) {
+              await github.graphql(`mutation($id: ID!) {
+                markPullRequestReadyForReview(input: {pullRequestId: $id}) { pullRequest { id } }
+              }`, { id: pr.node_id });
+            }
