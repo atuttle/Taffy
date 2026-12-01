@@ -51,7 +51,9 @@ component extends="testbox.system.BaseSpec" {
 			// DI/1 lists each discovered bean under its name and a directory alias
 			// ("WidgetCollection" and "WidgetCollectionresource"). Taffy must use one.
 			it("registers each resource once under its directory alias", function() {
-				expect(discoveredBeans(newFactory(false))).toBe(["widgetcollectionresource", "widgetmemberresource"]);
+				var factory = newFactory(false);
+				factory.declareBean("declaredResource", "tests.fixtures.di1.DeclaredResource");
+				expect(discoveredBeans(factory)).toBe(["widgetcollectionresource", "widgetmemberresource"]);
 			});
 
 			// With omitDirectoryAliases the bean name is the only entry (issue 276).
