@@ -5,4 +5,8 @@ component extends="taffy.core.resource" taffy:uri="/alias/{id},/alias" output="f
 		return noData();
 	}
 
+	function sampleGetResponse() output="false" {
+		return { id: 1 };
+	}
+
 }
