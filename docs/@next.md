@@ -705,6 +705,10 @@ Taffy 4.x keeps name order by default. Taffy 5.x will change the default to grou
 
 The allowed verbs, of course, are the ones allowed by the requested resource, as well as OPTIONS.
 
+Setting `allowCrossDomain` to `false` (the default) or `""` disables automatic CORS headers and automatic OPTIONS responses for resource requests. Explicit headers from `globalHeaders` or a resource's `.withHeaders()` still apply, and resource OPTIONS methods still run. The separate `exposeHeaders` setting and the OpenAPI endpoint's CORS header are unchanged.
+
+**Migration:** Taffy 4.x mistakenly added automatic CORS headers and OPTIONS responses even when this setting was `false`. If your API relied on that behavior, set `allowCrossDomain` to `true` or an allowed-host list, or implement the OPTIONS response and CORS headers in your application. For host names that CFML also recognizes as boolean values, use a URL such as `http://no` in the allowed-host list.
+
 In addition, as of Taffy 3.1.0, you can set this setting to a string of allowable hosts, as a (comma, semicolon, or space) delimited list:
 
 ```cfscript
