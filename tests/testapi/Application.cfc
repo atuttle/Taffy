@@ -20,7 +20,7 @@ component extends="taffy.core.api" {
 	// Separate fixture applications let browser tests exercise real configured defaults.
 	if (structKeyExists(url, "defaultView")) {
 		this.name &= "_" & hash(url.defaultView);
-		variables.framework.defaultResourceView = url.defaultView;
+		variables.framework.defaultResourceView = url.defaultView == "structured" ? {mode: "group"} : url.defaultView;
 	}
 
 	function onApplicationStart() {

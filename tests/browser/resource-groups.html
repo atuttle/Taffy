@@ -140,6 +140,9 @@
 				localStorage.removeItem(storeKey);
 				await load(frame, url + '&defaultView=unknown');
 				assert(frame.contentDocument.querySelector('.sort-btn.active').dataset.sort === 'name', view + ': invalid configured default falls back to name');
+				await load(frame, url + '&defaultView=structured');
+				assert(frame.contentDocument.querySelector('.sort-picker').dataset.defaultView === 'name', view + ': structured setting normalized before rendering');
+				assert(frame.contentDocument.querySelector('.sort-btn.active').dataset.sort === 'name', view + ': structured setting safely defaults to name');
 			} finally {
 				if (saved === null) localStorage.removeItem(storeKey);
 				else localStorage.setItem(storeKey, saved);

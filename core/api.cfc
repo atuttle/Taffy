@@ -625,6 +625,10 @@ component hint="Your Application.cfc should extend this class" {
 			}
 		}
 
+		if (!isSimpleValue(local._taffy.settings.defaultResourceView)) {
+			local._taffy.settings.defaultResourceView = local.defaultConfig.defaultResourceView;
+		}
+
 		// bean factory definition
 		if (structKeyExists(variables.framework, "beanFactory")) {
 			if (isSimpleValue(variables.framework.beanFactory) && len(variables.framework.beanFactory) == 0) {
