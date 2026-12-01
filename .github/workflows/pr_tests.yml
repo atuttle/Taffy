@@ -28,6 +28,10 @@ jobs:
             java: "21"
           - cfengine: adobe@2021
             java: "11"
+          - cfengine: adobe@2023
+            java: "17"
+          - cfengine: adobe@2025
+            java: "21"
 
     steps:
       - name: Checkout Repository

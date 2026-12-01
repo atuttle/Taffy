@@ -6,7 +6,7 @@ component implements="taffy.bonus.ILogAdapter" {
 
 	public function saveLog(exception) {
 		cfcontent(type="text/html");
-		cfheader(statuscode="500", statustext="Unhandled API Error");
+		cfheader(attributeCollection={statuscode: 500, statustext: "Unhandled API Error"});
 		writeDump(arguments);
 		if (isDefined('request.debugData')) {
 			writeDump(var=request.debugData, label="debug data");

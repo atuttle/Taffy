@@ -114,7 +114,7 @@ component hint="Your Application.cfc should extend this class" {
 			logger.saveLog(exception);
 
 			// return 500 no matter what
-			cfheader(statuscode=500, statustext="Error");
+			cfheader(attributeCollection={statuscode: 500, statustext: "Error"});
 			cfcontent(reset=true);
 
 			if (structKeyExists(exception, "rootCause")) {
@@ -145,7 +145,7 @@ component hint="Your Application.cfc should extend this class" {
 			}
 		} catch (any cfcatch) {
 			cfcontent(reset=true, type="text/plain; charset=utf-8");
-			cfheader(statuscode=500, statustext="Error");
+			cfheader(attributeCollection={statuscode: 500, statustext: "Error"});
 			var errorMsg = "An unhandled exception occurred: ";
 			if (isStruct(root) && structKeyExists(root, "message")) {
 				errorMsg &= root.message;
@@ -374,7 +374,8 @@ component hint="Your Application.cfc should extend this class" {
 
 		setting enablecfoutputonly=true;
 		cfcontent(reset=true, type="#getReturnMimeAsHeader(_taffyRequest.returnMimeExt)#; charset=utf-8");
-		cfheader(statuscode=_taffyRequest.statusArgs.statusCode, statustext=_taffyRequest.statusArgs.statusText);
+		// ACF 2025 removed statusText; dynamic attributes keep this compatible with older engines.
+		cfheader(attributeCollection=_taffyRequest.statusArgs);
 
 		// headers
 		addHeaders(_taffyRequest.resultHeaders);
@@ -449,7 +450,7 @@ component hint="Your Application.cfc should extend this class" {
 						_taffyRequest.clientEtag = _taffyRequest.headers["If-None-Match"];
 
 						if (len(_taffyRequest.clientEtag) > 0 && _taffyRequest.clientEtag == _taffyRequest.serverEtag) {
-							cfheader(statuscode=304, statustext="Not Modified");
+							cfheader(attributeCollection={statuscode: 304, statustext: "Not Modified"});
 							cfcontent(reset=true, type="#application._taffy.settings.mimeExtensions[_taffyRequest.returnMimeExt]#; charset=utf-8");
 							return true;
 						} else {
@@ -1096,7 +1097,7 @@ component hint="Your Application.cfc should extend this class" {
 	private void function throwError(numeric statusCode = 500, required string msg, struct headers = {}) output="false" hint="message to return to api consumer" {
 		cfcontent(reset=true);
 		addHeaders(arguments.headers);
-		cfheader(statuscode=arguments.statusCode, statustext=arguments.msg);
+		cfheader(attributeCollection={statuscode: arguments.statusCode, statustext: arguments.msg});
 		abort;
 	}
 
