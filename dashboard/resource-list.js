@@ -79,7 +79,6 @@ function initSortPickers() {
 					if (!groups[name]) {
 						var group = document.createElement('details');
 						group.className = 'resource-group';
-						group.open = true;
 						var heading = document.createElement('summary');
 						heading.textContent = name;
 						group.appendChild(heading);

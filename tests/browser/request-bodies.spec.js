@@ -17,6 +17,7 @@ for (const nullSupport of ['false', 'true']) {
 
 		test('renders uncastable numeric and boolean defaults', async ({ page }) => {
 			await page.goto(url);
+			await page.getByRole('button', { name: 'Expand all', exact: true }).click();
 			const panel = page.locator('.resource-panel[data-sort-uri="/invalid-defaults"]');
 			await panel.locator('.resource-header').click();
 			const body = await panel.locator('.reqBody textarea').inputValue();
@@ -26,6 +27,7 @@ for (const nullSupport of ['false', 'true']) {
 		for (const verb of ['POST', 'PUT', 'PATCH']) {
 			test(`sends the generated and edited ${verb} bodies`, async ({ page }) => {
 				await page.goto(url);
+				await page.getByRole('button', { name: 'Expand all', exact: true }).click();
 				const panel = page.locator('.resource-panel[data-sort-uri="/body/{id}"]');
 				const resource = panel.locator('.resource');
 				const textarea = resource.locator('.reqBody textarea');

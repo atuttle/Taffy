@@ -27,6 +27,8 @@ for (const view of ['dashboard', 'docs']) {
 			await expect(page.locator('.sort-picker')).toHaveAttribute('data-default-view', 'group');
 			await expect(sortButton('group')).toHaveAttribute('aria-pressed', 'true');
 			await expect(controls).toBeVisible();
+			await expect(groups).toHaveCount(2);
+			await expect(accordion.locator('.resource-group[open]')).toHaveCount(0);
 			const originalPanels = await panels.evaluateAll(elements => elements.map(panel => ({
 				name: panel.dataset.sortName,
 				uri: panel.dataset.sortUri,
@@ -34,7 +36,7 @@ for (const view of ['dashboard', 'docs']) {
 				label: panel.querySelector('.resource-uri').textContent,
 			})));
 
-			await expect(controls).toBeVisible();
+			await controls.getByRole('button', { name: 'Expand all' }).click();
 			await expect(groups.locator('summary')).toHaveText(['echo', groupLabel]);
 			await expect(messaging.locator('.resource-panel')).toHaveCount(2);
 			await expect(messaging.locator('.resource-panel').first()).toHaveAttribute('data-group', groupLabel);
@@ -110,6 +112,7 @@ for (const view of ['dashboard', 'docs']) {
 			await page.goto(`${url}&defaultView=name`);
 			await expect(sortButton('group')).toHaveAttribute('aria-pressed', 'true');
 			await expect(groups).toHaveCount(2);
+			await expect(accordion.locator('.resource-group[open]')).toHaveCount(0);
 			expect(errors).toEqual([]);
 		});
 

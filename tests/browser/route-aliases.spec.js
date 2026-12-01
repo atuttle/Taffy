@@ -8,6 +8,7 @@ for (const view of ['dashboard', 'docs']) {
 	for (const uri of uris) {
 		test(`${view}: the ${uri} controls open their own panel`, async ({ page }) => {
 			await page.goto(`${fixture}?${view}`);
+			await page.getByRole('button', { name: 'Expand all', exact: true }).click();
 			const panel = (path) => page.locator(`.resource-panel[data-sort-uri="${path}"]`);
 			const others = uris.filter((path) => path !== uri);
 
