@@ -1228,11 +1228,27 @@ component hint="Your Application.cfc should extend this class" {
 		} else if (beanFactoryMeta.name contains "ioc") {
 			// this isn't a perfect test (contains "ioc") but it's all we can do for now...
 			local.beanInfo = arguments.bf.getBeanInfo().beanInfo;
-			local.beanList = "";
+			// DI/1 lists a bean under its name and under any aliases, which share the bean's info
+			// (directory aliases like "userResource" unless omitDirectoryAliases is set).
+			// Register each resource once: keep the alias (#102), and use the bean name
+			// only when nothing aliases it, as with omitDirectoryAliases (#276).
+			local.aliasedBeans = {};
 			for (local.beanName in local.beanInfo) {
 				if (
 					structKeyExists(local.beanInfo[local.beanName], "name")
 					&& local.beanName != local.beanInfo[local.beanName].name
+				) {
+					local.aliasedBeans[local.beanInfo[local.beanName].name] = true;
+				}
+			}
+			local.beanList = "";
+			for (local.beanName in local.beanInfo) {
+				if (
+					structKeyExists(local.beanInfo[local.beanName], "name")
+					&& (
+						local.beanName != local.beanInfo[local.beanName].name
+						|| !structKeyExists(local.aliasedBeans, local.beanName)
+					)
 					&& isInstanceOf(arguments.bf.getBean(local.beanName), "taffy.core.resource")
 				) {
 					local.beanList = listAppend(local.beanList, local.beanName);
