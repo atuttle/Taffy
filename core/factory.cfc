@@ -104,7 +104,7 @@ component output="false" {
 			}
 			if (local.profile) {
 				local.elapsed = getTickCount() - local.started;
-				local.profiled[local.beanName] = {
+				local.entry = {
 					name: local.beanName,
 					path: local.beanPath,
 					status: local.status,
@@ -113,7 +113,11 @@ component output="false" {
 					totalMs: local.elapsed,
 					dependencies: []
 				};
-				arrayAppend(arguments.taffyRef.status.startupProfile.components, local.profiled[local.beanName]);
+				arrayAppend(arguments.taffyRef.status.startupProfile.components, local.entry);
+				// only cached beans get dependencies, so only their rows take dependency time
+				if (local.status == "loaded") {
+					local.profiled[local.beanName] = local.entry;
+				}
 			}
 		}
 		// resolve dependencies
