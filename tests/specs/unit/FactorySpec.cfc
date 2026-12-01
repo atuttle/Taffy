@@ -31,6 +31,7 @@ component extends="testbox.system.BaseSpec" {
 
 				it("should return false for non-existent bean", function() {
 					expect(factory.beanExists("nonExistent")).toBeFalse();
+					expect(factory.beanExists("nonExistent", true, true)).toBeFalse();
 					expect(factory.containsBean("nonExistent")).toBeFalse();
 				});
 
@@ -159,12 +160,13 @@ component extends="testbox.system.BaseSpec" {
 
 				beforeEach(function() {
 					variables.originalNullSupport = getApplicationSettings().nullSupport;
-					cfapplication(action="update", nullSupport=true);
+					// Pass Lucee-only attributes dynamically so ACF can compile this spec.
+					cfapplication(attributeCollection={ action: "update", nullSupport: true });
 					variables.factory = new core.factory();
 				});
 
 				afterEach(function() {
-					cfapplication(action="update", nullSupport=variables.originalNullSupport);
+					cfapplication(attributeCollection={ action: "update", nullSupport: variables.originalNullSupport });
 				});
 
 				it("should leave an omitted external factory unconfigured", function() {

@@ -53,7 +53,9 @@ component output="false" {
 	}
 
 	private boolean function externalBeanExists(required beanName) output="false" {
-		return !isNull(this.externalBeanFactory) and this.externalBeanFactory.containsBean(arguments.beanName);
+		// ACF with full null support throws if isNull() reads a missing CFC member.
+		return structKeyExists(this, "externalBeanFactory") and !isNull(this.externalBeanFactory)
+			and this.externalBeanFactory.containsBean(arguments.beanName);
 	}
 
 	public void function loadBeansFromPath(
