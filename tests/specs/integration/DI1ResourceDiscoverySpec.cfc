@@ -41,8 +41,10 @@ component extends="testbox.system.BaseSpec" {
 	function run() {
 
 		// Taffy keeps a DI/1 bean when isInstanceOf(bean, "taffy.core.resource") is true. Adobe CF
-		// names components by their webroot path, so when the Taffy repo itself is the webroot
-		// (as in CI) it calls the base "core.resource" and that check fails before discovery starts.
+		// names a component by the path it was first loaded through. When the Taffy repo is the
+		// webroot and a request loads the base through it before the /taffy mapping, ACF calls it
+		// "core.resource" and that check fails for every DI/1 bean, on main too. CI loads it
+		// through the mapping, so this spec runs on every engine there.
 		var adobeRenamesTaffy = !structKeyExists(server, "lucee")
 			&& getComponentMetadata("taffy.core.resource").name != "taffy.core.resource";
 
