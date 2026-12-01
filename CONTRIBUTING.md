@@ -113,6 +113,8 @@ box server stop
 
 Use the server's actual port in the runner URL. The suite uses TestBox 6.5, which requires ACF 2021+. The test matrix targets Taffy 5.0.0's minimum ACF version; support for ACF 2016 and 2018 will be removed in that release.
 
+The dashboard/docs browser regressions run at `/tests/browser/resource-groups.html` on the same server. Open that URL in Chrome; it reports each check and a final pass/fail result. CI also runs it in headless Chrome against every CFML engine.
+
 GitHub Actions runs the suite on Lucee 5–8 and ACF 2021/2023/2025. Use Java 11 for ACF 2021 and Lucee 5–7, Java 17 for ACF 2023, and Java 21 for ACF 2025 and Lucee 8. The existing `start:lucee5`, `start:lucee6`, and `start:lucee7` scripts and their matching `test:`/`stop:` scripts also work locally.
 
 For Lucee 7/8, follow the workflow's CFConfig workaround before starting the server: uninstall the system `commandbox-cfconfig` module and create a `taffy` symlink to the repository root so `taffy.core.api` can resolve.

@@ -1,4 +1,5 @@
 component output="false" hint="Generates an OpenAPI 3.1 document from Taffy runtime metadata." {
+	variables.resourceMetadata = createObject("component", "taffy.core.resourceMetadata");
 
 	public struct function generate()
 		hint="Returns an OpenAPI 3.1 struct describing all registered resources." {
@@ -115,7 +116,7 @@ component output="false" hint="Generates an OpenAPI 3.1 document from Taffy runt
 		required array mediaTypes
 	) {
 		var op = {
-			"tags": [ getResourceTag(arguments.beanMeta, arguments.endpoint.beanName) ],
+			"tags": [ variables.resourceMetadata.getGroup(arguments.beanMeta, arguments.endpoint.srcUri) ],
 			"operationId": arguments.endpoint.beanName & "_" & lcase(arguments.verb)
 		};
 
@@ -248,12 +249,6 @@ component output="false" hint="Generates an OpenAPI 3.1 document from Taffy runt
 			default:
 				return { "type": "string" };
 		}
-	}
-
-	private string function getResourceTag(required struct beanMeta, required string beanName) {
-		if (structKeyExists(arguments.beanMeta, "taffy:docs:name")) return arguments.beanMeta["taffy:docs:name"];
-		if (structKeyExists(arguments.beanMeta, "taffy_docs_name")) return arguments.beanMeta["taffy_docs_name"];
-		return arguments.beanName;
 	}
 
 	private string function normalizePathTemplate(required string uri, required array tokens)

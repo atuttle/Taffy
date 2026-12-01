@@ -11,10 +11,17 @@ component extends="taffy.core.api" {
 	this.mappings["/resources"] = variables.testApiPath & "resources";
 
 	variables.framework = {
-		disableDashboard: true,
+		disableDashboard: false,
+		allowGoogleFonts: false,
 		disabledDashboardRedirect: "",
 		returnExceptionsAsJson: true
 	};
+
+	// Separate fixture applications let browser tests exercise real configured defaults.
+	if (structKeyExists(url, "defaultView")) {
+		this.name &= "_" & hash(url.defaultView);
+		variables.framework.defaultResourceView = url.defaultView == "structured" ? {mode: "group"} : url.defaultView;
+	}
 
 	function onApplicationStart() {
 		return super.onApplicationStart();

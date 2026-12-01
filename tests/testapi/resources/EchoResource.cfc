@@ -1,4 +1,4 @@
-component extends="taffy.core.resource" taffy:uri="/echo" output="false" {
+component extends="taffy.core.resource" taffy:uri="/echo" taffy_docs_group='Messaging & "Mail"' taffy_docs_name="Echo collection" output="false" {
 
 	function get() output="false" {
 		return rep({ method: "GET", message: "echo" });

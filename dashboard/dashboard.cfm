@@ -217,13 +217,19 @@
 			<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-bottom: 1rem;">
 				<h2 style="font-size: 1.25rem; font-weight: 600; margin: 0;">Resources:</h2>
 				<input type="text" id="resourceSearch" placeholder="Filter... (ESC to clear)" autocomplete="off" class="form-input" style="flex: 1; max-width: 400px;" />
-				<div class="sort-picker" data-store-key="taffyDashboardSort">
+				<div class="sort-picker" data-store-key="taffyDashboardSort" data-default-view="<cfoutput>#xmlFormat(structKeyExists(application._taffy.settings, 'defaultResourceView') ? application._taffy.settings.defaultResourceView : 'name')#</cfoutput>">
 					<button type="button" class="sort-btn active" data-sort="name">Name</button>
 					<button type="button" class="sort-btn" data-sort="uri">URI</button>
 					<button type="button" class="sort-btn" data-sort="match">Match Order</button>
+					<button type="button" class="sort-btn" data-sort="group">Group</button>
+				</div>
+				<div class="group-controls" role="group" aria-label="Resource groups" hidden>
+					<button type="button" class="btn btn-secondary" data-group-action="expand">Expand all</button>
+					<button type="button" class="btn btn-secondary" data-group-action="collapse">Collapse all</button>
 				</div>
 			</div>
 
+			<cfset local.resourceMetadata = createObject("component", "taffy.core.resourceMetadata") />
 			<div id="resourcesAccordion">
 				<cfoutput>
 					<cfloop from="1" to="#arrayLen(application._taffy.uriMatchOrder)#" index="local.resource">
@@ -244,7 +250,7 @@
 						<cfelseif structKeyExists(local.md, "taffy_docs_name")>
 							<cfset local.displayName = local.md['taffy_docs_name'] />
 						</cfif>
-						<div class="resource-panel" data-sort-name="#lCase(local.displayName)#" data-sort-uri="#lCase(local.currentResource.srcUri)#">
+						<div class="resource-panel" data-group="#xmlFormat(local.resourceMetadata.getGroup(local.md, local.currentResource.srcUri))#" data-sort-name="#lCase(local.displayName)#" data-sort-uri="#lCase(local.currentResource.srcUri)#">
 							<div class="resource-header" data-target="#local.resourceHTTPID#">
 								<span class="resource-name">#local.displayName#</span>
 								<span class="resource-meta">
@@ -555,6 +561,7 @@
 
 	<script type="text/javascript">
 		<cfinclude template="highlight.min.js" />
+		<cfinclude template="resource-list.js" />
 		<cfinclude template="dash.js" />
 	</script>
 </body>
