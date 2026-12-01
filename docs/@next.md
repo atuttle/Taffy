@@ -361,7 +361,7 @@ Spaces around each URI are ignored, and a comma inside a token's curly brackets,
 
 Tokens in URIs define the parts of the URI that are dynamic. They are identified by curly-brackets: `{tokenName}` and are passed **by name** to all functions that handle the request. The `{foo}` token's value will be passed to the `foo` argument of the associated method.
 
-A plain `{foo}` token needs at least one character, so `/artist/` does not match `/artist/{artistId}`. A token with a [custom pattern](https://github.com/atuttle/Taffy/wiki/Custom-token-regular-expressions) that allows an empty value receives an empty string instead: `/artist/` matches `/artist/{genre:[a-z]*}` and passes `genre=""`. Tokens after an empty one keep their own values. To group inside a custom pattern, use `(?:...)` rather than `(...)`: a capturing group adds an extra value, which Taffy then reads as a later token or as the format.
+A plain `{foo}` token needs at least one character, so `/artist/` does not match `/artist/{artistId}`. A token with a [custom pattern](https://github.com/atuttle/Taffy/wiki/Custom-token-regular-expressions) that allows an empty value receives an empty string instead: `/artist/` matches `/artist/{genre:[a-z]*}` and passes `genre=""`. Tokens after an empty one keep their own values. To group inside a custom pattern, use `(?:...)` rather than `(...)`. A capturing group that matches one or more characters adds an extra value, which can shift later tokens or be read as the format. Empty values also need the whole URI to be free of capturing groups.
 
 ##### URI Matching Order
 

@@ -809,12 +809,14 @@ component hint="Your Application.cfc should extend this class" {
 		requestObj.headers = getHTTPRequestData().headers;
 
 		// build the argumentCollection to pass to the cfc
+		// (endpoints cached before an in-place upgrade have no groupCount until the next reload)
 		requestObj.requestArguments = buildRequestArguments(
 			requestObj.matchingRegex,
 			requestObj.matchDetails.tokens,
 			requestObj.uri,
 			requestObj.queryString,
-			requestObj.headers
+			requestObj.headers,
+			structKeyExists(requestObj.matchDetails, "groupCount") ? requestObj.matchDetails.groupCount : -1
 		);
 		// include any deserialized body params
 		if (structKeyExists(requestObj, "bodyArgs")) {
@@ -912,10 +914,12 @@ component hint="Your Application.cfc should extend this class" {
 			... fucking regex, man!
 		*/
 
+		local.plain = true; // every piece of the URI passes hasNoCaptureGroups()
 		for (local.chunk in local.uriChunks) {
 			if (left(local.chunk, 1) != "{" || right(local.chunk, 1) != "}") {
 				// not a token
 				local.uriMatcher = local.uriMatcher & "/" & local.chunk;
+				local.plain = local.plain && hasNoCaptureGroups(local.chunk);
 			} else {
 				// strip {curly braces}
 				local.chunk = left(right(local.chunk, len(local.chunk) - 1), len(local.chunk) - 2);
@@ -923,6 +927,7 @@ component hint="Your Application.cfc should extend this class" {
 				if (find(":", local.chunk) != 0) {
 					local.pattern = "(" & listRest(local.chunk, ":") & ")"; // make sure we capture the value
 					local.tokenName = listFirst(local.chunk, ":");
+					local.plain = local.plain && hasNoCaptureGroups(listRest(local.chunk, ":"));
 				} else {
 					local.pattern = local.regexes.segment;
 					local.tokenName = local.chunk;
@@ -934,8 +939,14 @@ component hint="Your Application.cfc should extend this class" {
 
 		// if uriRegex ends with a token, slip the format piece in there too...
 		local.uriRegex = "^" & local.uriMatcher;
+		local.returnData.groupCount = arrayLen(local.returnData.tokens) + 1; // capture groups Taffy writes: one per token, plus the format
 		if (right(local.uriRegex, 8) == local.regexes.segment) {
 			local.uriRegex = left(local.uriRegex, len(local.uriRegex) - 8) & local.regexes.segmentWithOptFormat;
+			local.returnData.groupCount += 2; // the last token's group becomes three
+		}
+
+		if (!local.plain) {
+			local.returnData.groupCount = -1; // Taffy can't tell which group is which
 		}
 
 		// require the uri to terminate after specified content
@@ -943,6 +954,20 @@ component hint="Your Application.cfc should extend this class" {
 
 		local.returnData.uriRegex = local.uriRegex;
 		return local.returnData;
+	}
+
+	private boolean function hasNoCaptureGroups(required string fragment) output="false" hint="true when this piece of a URI compiles on its own without capture groups and has no free-spacing flag like (?x)" {
+		// a free-spacing flag like (?x) changes how "#" and whitespace in the rest of the URI parse
+		if (reFind("\(\?[a-zA-Z-]*x", arguments.fragment)) {
+			return false;
+		}
+		try {
+			// the empty alternative always matches, so the result lists every capture group in the piece
+			return arrayLen(reFind("(?:" & arguments.fragment & ")|", "x", 1, true).len) == 1;
+		} catch (any e) {
+			// it can't stand alone (e.g. a trailing "\" or an open "["), so it may change the groups around it
+			return false;
+		}
 	}
 
 	private function sortURIMatchOrder(endpoints) output="false" {
@@ -1137,13 +1162,13 @@ component hint="Your Application.cfc should extend this class" {
 		return local.response;
 	}
 
-	private struct function buildRequestArguments(required string regex, required array tokenNamesArray, required string uri, required string queryString, required struct headers) output="false" hint="regex that describes the request (including uri and query string parameters)" {
+	private struct function buildRequestArguments(required string regex, required array tokenNamesArray, required string uri, required string queryString, required struct headers, numeric groupCount = -1) output="false" hint="regex that describes the request (including uri and query string parameters)" {
 		var local = {};
 		var tmp = "";
 		local.returnData = {}; // this will be used as an argumentCollection for the method that ultimately gets called
 
 		// parse path_info data into key-value pairs
-		local.tokenValues = reFindNoSuck(arguments.regex, arguments.uri);
+		local.tokenValues = reFindNoSuck(arguments.regex, arguments.uri, 1, arguments.groupCount);
 		local.numTokenValues = arrayLen(local.tokenValues);
 		local.numTokenNames = arrayLen(arguments.tokenNamesArray);
 		if (local.numTokenNames > 0) {
@@ -1361,7 +1386,7 @@ component hint="Your Application.cfc should extend this class" {
 
 						throwExceptionIfURIDoesntBeginWithForwardSlash(local.uri, local.beanName);
 
-						local.endpoints[local.metaInfo.uriRegex] = { beanName = local.cachedBeanName, tokens = local.metaInfo.tokens, methods = {}, srcURI = local.uri, requiredArguments = {} };
+						local.endpoints[local.metaInfo.uriRegex] = { beanName = local.cachedBeanName, tokens = local.metaInfo.tokens, groupCount = local.metaInfo.groupCount, methods = {}, srcURI = local.uri, requiredArguments = {} };
 						if (structKeyExists(local.cfcMetadata, "functions")) {
 							for (local.f in local.cfcMetadata.functions) {
 								if (local.f.name == "get" || local.f.name == "post" || local.f.name == "put" || local.f.name == "patch" || local.f.name == "delete" || local.f.name == "head" || local.f.name == "options") {
@@ -1617,17 +1642,19 @@ component hint="Your Application.cfc should extend this class" {
 		return REFindNoCase("^(" & application._taffy.settings.unhandledPathsRegex & ")", arguments.targetPath);
 	}
 
-	private function reFindNoSuck(required string pattern, required string data, startPos = 1) output="false" hint="I wrote this wrapper for reFindNoCase because the way it returns matches is god awful." {
+	private function reFindNoSuck(required string pattern, required string data, startPos = 1, numeric groupCount = -1) output="false" hint="I wrote this wrapper for reFindNoCase because the way it returns matches is god awful." {
 		var local = {};
 		local.awesome = [];
 		local.sucky = refindNoCase(arguments.pattern, arguments.data, arguments.startPos, true);
 		if (!isArray(local.sucky.len) || arrayLen(local.sucky.len) == 0) {
 			return [];
 		} // handle no match at all
+		// when the pattern has only the groups Taffy wrote, an empty group is a token that matched "": keep it to hold its place.
+		// A custom token pattern can add capture groups of its own, and then Taffy can't tell them apart, so it leaves out empty groups.
+		local.keepEmpty = arrayLen(local.sucky.len) - 1 == arguments.groupCount;
 		for (local.i = 1; local.i <= arrayLen(local.sucky.len); local.i++) {
-			// pos 0 means the group took no part in the match (e.g. no mime type was specified);
-			// a group that matched an empty string still has a position, and keeping it holds its token's place
-			if (local.sucky.pos[local.i] > 0) {
+			// pos 0 means the group took no part in the match (e.g. no mime type was specified); slot 1 is the entire match, never a token
+			if (local.sucky.pos[local.i] > 0 && (local.sucky.len[local.i] > 0 || (local.keepEmpty && local.i > 1))) {
 				// don't include the group that matches the entire pattern
 				local.matchBody = local.sucky.len[local.i] > 0 ? mid(arguments.data, local.sucky.pos[local.i], local.sucky.len[local.i]) : "";
 				if (local.matchBody != arguments.data) {
