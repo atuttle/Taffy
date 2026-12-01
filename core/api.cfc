@@ -591,6 +591,7 @@ component hint="Your Application.cfc should extend this class" {
 
 	private void function setupFramework() output="false" {
 		var local = {};
+		local.startTick = getTickCount();
 		param name="variables.framework" default={};
 		request.taffyReloaded = true;
 		local._taffy = {};
@@ -626,6 +627,7 @@ component hint="Your Application.cfc should extend this class" {
 		local.defaultConfig.jsonp = false;
 		local.defaultConfig.noDataSends204NoContent = false;
 		local.defaultConfig.exposeTaffyHeaders = true;
+		local.defaultConfig.profileStartup = false;
 		local.defaultConfig.globalHeaders = {};
 		local.defaultConfig.mimeTypes = {};
 		local.defaultConfig.returnExceptionsAsJson = false;
@@ -662,6 +664,11 @@ component hint="Your Application.cfc should extend this class" {
 
 		if (!isSimpleValue(local._taffy.settings.defaultResourceView)) {
 			local._taffy.settings.defaultResourceView = local.defaultConfig.defaultResourceView;
+		}
+
+		// opt-in cold start timing, rebuilt with the rest of _taffy on every start and reload
+		if (local._taffy.settings.profileStartup) {
+			local._taffy.status.startupProfile = { startedAt: now(), totalMs: 0, components: [] };
 		}
 
 		// bean factory definition
@@ -722,6 +729,13 @@ component hint="Your Application.cfc should extend this class" {
 			local._taffy.settings.deserializer,
 			structKeyExists(local._taffy, "factory") ? local._taffy.factory : ""
 		);
+		if (structKeyExists(local._taffy.status, "startupProfile")) {
+			// slowest first
+			arraySort(local._taffy.status.startupProfile.components, function(a, b) {
+				return a.totalMs == b.totalMs ? 0 : (a.totalMs > b.totalMs ? -1 : 1);
+			});
+			local._taffy.status.startupProfile.totalMs = getTickCount() - local.startTick;
+		}
 		// hot-swap!
 		application._taffy = local._taffy;
 

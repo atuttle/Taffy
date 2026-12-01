@@ -50,6 +50,9 @@
 			</div>
 			<div style="display: flex; gap: 0.5rem;">
 				<button class="btn btn-secondary" data-modal-target="config">Config</button>
+				<cfif structKeyExists(application._taffy.status, "startupProfile")>
+					<button class="btn btn-secondary" data-modal-target="startupProfile">Startup Profile</button>
+				</cfif>
 				<button class="btn btn-warning" id="reload">Reload API Cache</button>
 				<button class="btn btn-success" id="docs" onclick="window.location.href = '<cfoutput>#CGI.SCRIPT_NAME#</cfoutput>?docs'">Documentation</button>
 				<button class="btn btn-icon has-tooltip" id="openapi" data-tooltip="OpenAPI/Swagger" aria-label="OpenAPI/Swagger" onclick="window.location.href = '<cfoutput>#CGI.SCRIPT_NAME#</cfoutput>?openapi'"><cfinclude template="swagger.svg" /></button>
@@ -169,6 +172,54 @@
 						</cfoutput>
 			</div>
 		</dialog>
+
+		<!--- startup profile modal (profileStartup setting) --->
+		<cfif structKeyExists(application._taffy.status, "startupProfile")>
+			<cfset local.startupProfile = application._taffy.status.startupProfile />
+			<dialog id="startupProfile" class="modal" aria-labelledby="startupProfileTitle">
+				<div class="modal-header">
+					<h3 class="modal-title" id="startupProfileTitle">Startup Profile</h3>
+					<button type="button" class="modal-close" autofocus>&times;</button>
+				</div>
+				<div class="modal-body">
+					<cfoutput>
+						<p class="startup-profile-summary">
+							<a class="help-link" target="_blank" rel="noreferrer noopener" href="#getDocUrl('profileStartup')#">?</a>
+							Startup took <strong>#local.startupProfile.totalMs# ms</strong> on #dateTimeFormat(local.startupProfile.startedAt, "yyyy-mm-dd HH:nn:ss")#.
+							Components Taffy built, slowest first.
+						</p>
+						<cfif arrayLen(local.startupProfile.components)>
+							<table class="config-table startup-profile">
+								<thead>
+									<tr><th>Component</th><th>Build</th><th>Dependencies</th><th>Total</th></tr>
+								</thead>
+								<tbody>
+									<cfloop array="#local.startupProfile.components#" index="local.component">
+										<tr data-component="#encodeForHTML(local.component.name)#">
+											<td>
+												#encodeForHTML(local.component.name)#
+												<cfif local.component.status neq "loaded"><span class="text-muted">(#local.component.status#)</span></cfif>
+												<br/><code>#encodeForHTML(local.component.path)#</code>
+											</td>
+											<td>#local.component.constructMs# ms</td>
+											<td>
+												#local.component.dependenciesMs# ms
+												<cfloop array="#local.component.dependencies#" index="local.dependency">
+													<br/><span class="text-muted">#encodeForHTML(local.dependency.name)#: #local.dependency.ms# ms</span>
+												</cfloop>
+											</td>
+											<td>#local.component.totalMs# ms</td>
+										</tr>
+									</cfloop>
+								</tbody>
+							</table>
+						<cfelse>
+							<p class="startup-profile-summary">Taffy's factory built no components. Resources built by an external bean factory aren't profiled.</p>
+						</cfif>
+					</cfoutput>
+				</div>
+			</dialog>
+		</cfif>
 
 		<!--- alerts --->
 		<div id="alerts">
