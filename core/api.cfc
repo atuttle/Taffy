@@ -954,16 +954,13 @@ component hint="Your Application.cfc should extend this class" {
 		local.result = {};
 		local.crlf = chr(13) & chr(10);
 
-		local.boundary = reMatchNoCase('boundary=("[^"]+"|[^;\s]+)', arguments.contentType);
+		local.boundary = reMatchNoCase('(^|[;\s])boundary=("[^"]+"|[^;\s]+)', arguments.contentType);
 		if (!arrayLen(local.boundary)) {
 			return local.result;
 		}
-		local.boundary = replace(mid(local.boundary[1], 10, len(local.boundary[1])), '"', "", "all");
+		local.boundary = replace(reReplaceNoCase(local.boundary[1], '^[;\s]*boundary=', ''), '"', "", "all");
 		local.delimiter = local.crlf & "--" & local.boundary;
 
-		if (!isBinary(arguments.body)) {
-			arguments.body = charsetDecode(arguments.body, "UTF-8");
-		}
 		// ISO-8859-1 maps each byte to one character, so file bytes survive the round trip.
 		// The leading CRLF lets the first delimiter match like the others.
 		local.raw = local.crlf & charsetEncode(arguments.body, "ISO-8859-1");
@@ -996,13 +993,19 @@ component hint="Your Application.cfc should extend this class" {
 			local.headers = charsetEncode(charsetDecode(mid(local.raw, local.partStart, local.headerEnd - local.partStart), "ISO-8859-1"), "UTF-8");
 			local.content = mid(local.raw, local.headerEnd + 4, local.pos - local.headerEnd - 4);
 
-			local.nameMatch = reFindNoCase('[;\s]name="([^"]*)"', local.headers, 1, true);
+			// name and filename come from Content-Disposition only; other headers can carry their own name="..."
+			local.disposition = reMatchNoCase('content-disposition:[^\r\n]*', local.headers);
+			if (!arrayLen(local.disposition)) {
+				continue;
+			}
+			local.disposition = local.disposition[1];
+			local.nameMatch = reFindNoCase('[;\s]name="([^"]*)"', local.disposition, 1, true);
 			if (local.nameMatch.pos[1] == 0) {
 				continue;
 			}
-			local.name = mid(local.headers, local.nameMatch.pos[2], local.nameMatch.len[2]);
+			local.name = mid(local.disposition, local.nameMatch.pos[2], local.nameMatch.len[2]);
 
-			local.fileMatch = reFindNoCase('[;\s]filename="([^"]*)"', local.headers, 1, true);
+			local.fileMatch = reFindNoCase('[;\s]filename="([^"]*)"', local.disposition, 1, true);
 			if (local.fileMatch.pos[1] == 0) {
 				local.value = charsetEncode(charsetDecode(local.content, "ISO-8859-1"), "UTF-8");
 			} else if (local.fileMatch.len[2] == 0) {
@@ -1014,10 +1017,11 @@ component hint="Your Application.cfc should extend this class" {
 				fileWrite(local.value, charsetDecode(local.content, "ISO-8859-1"));
 			}
 
-			if (structKeyExists(local.result, local.name)) {
-				local.result[local.name] &= "," & local.value;
-			} else {
+			// like the engines' form scope: join repeated names with commas, skipping empty values
+			if (!structKeyExists(local.result, local.name) || !len(local.result[local.name])) {
 				local.result[local.name] = local.value;
+			} else if (len(local.value)) {
+				local.result[local.name] &= "," & local.value;
 			}
 		}
 
