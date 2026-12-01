@@ -9,8 +9,9 @@ component hint="Your Application.cfc should extend this class" {
 	 * onTaffyRequest gives you the opportunity to inspect the request before it is sent to the service.
 	 * If you override this function, you MUST either return TRUE or a representation object
 	 * (eg either taffy.core.nativeJsonSerializer or your default representation class)
+	 * taffyMetadata holds the resource's taffy:/taffy_ keys, with the requested method's keys overriding the component's.
 	 */
-	function onTaffyRequest(verb, cfc, requestArguments, mimeExt, headers, methodMetadata, matchedURI) output="false" {
+	function onTaffyRequest(verb, cfc, requestArguments, mimeExt, headers, methodMetadata, matchedURI, taffyMetadata) output="false" {
 		return true;
 	}
 
@@ -292,7 +293,8 @@ component hint="Your Application.cfc should extend this class" {
 			_taffyRequest.returnMimeExt,
 			_taffyRequest.headers,
 			_taffyRequest.methodMetadata,
-			local.parsed.matchDetails.srcUri
+			local.parsed.matchDetails.srcUri,
+			_taffyRequest.taffyMetadata
 		);
 		m.afterOnTaffyRequest = getTickCount();
 		m.otrTime = m.afterOnTaffyRequest - m.beforeOnTaffyRequest;
@@ -899,6 +901,11 @@ component hint="Your Application.cfc should extend this class" {
 			// method will be "" when un-implemented method is requested (e.g. OPTIONS)
 			requestObj.methodMetadata = {};
 		}
+		// a copy, so onTaffyRequest can't change what other requests see
+		requestObj.taffyMetadata = createObject("component", "taffy.core.resourceMetadata").mergeTaffyMetadata(
+			requestObj.matchDetails.taffyMetadata,
+			requestObj.method
+		);
 
 		return requestObj;
 	}
@@ -1378,6 +1385,7 @@ component hint="Your Application.cfc should extend this class" {
 	private function cacheBeanMetaData(required factory, required string beanList, required any taffyRef) output="false" {
 		var local = {};
 		local.endpoints = {};
+		local.resourceMetadata = createObject("component", "taffy.core.resourceMetadata");
 		for (local.beanName in listToArray(arguments.beanList)) {
 			// get the cfc metadata that defines the uri for that cfc
 			local.cfcMetadata = getMetaData(arguments.factory.getBean(local.beanName));
@@ -1414,7 +1422,7 @@ component hint="Your Application.cfc should extend this class" {
 
 						throwExceptionIfURIDoesntBeginWithForwardSlash(local.uri, local.beanName);
 
-						local.endpoints[local.metaInfo.uriRegex] = { beanName = local.cachedBeanName, tokens = local.metaInfo.tokens, groupCount = local.metaInfo.groupCount, methods = {}, srcURI = local.uri, requiredArguments = {} };
+						local.endpoints[local.metaInfo.uriRegex] = { beanName = local.cachedBeanName, tokens = local.metaInfo.tokens, groupCount = local.metaInfo.groupCount, methods = {}, srcURI = local.uri, requiredArguments = {}, taffyMetadata = local.resourceMetadata.getTaffyMetadata(local.cfcMetadata) };
 						if (structKeyExists(local.cfcMetadata, "functions")) {
 							for (local.f in local.cfcMetadata.functions) {
 								if (local.f.name == "get" || local.f.name == "post" || local.f.name == "put" || local.f.name == "patch" || local.f.name == "delete" || local.f.name == "head" || local.f.name == "options") {
@@ -1769,6 +1777,19 @@ component hint="Your Application.cfc should extend this class" {
 		} catch (any e) {
 		}
 		return local.credentials;
+	}
+
+	public struct function getTaffyMetadata(required string beanName) output="false" hint="A copy of the taffy:/taffy_ keys cached at startup for the resource onTaffyRequest names as cfc: { metadata: component keys, methods: { methodName: method keys } }" {
+		for (var regex in application._taffy.endpoints) {
+			if (application._taffy.endpoints[regex].beanName == arguments.beanName) {
+				return duplicate(application._taffy.endpoints[regex].taffyMetadata);
+			}
+		}
+		throw(
+			message="No resource is registered as `#arguments.beanName#`",
+			detail="Pass the resource's bean name, the cfc argument of onTaffyRequest.",
+			errorcode="taffy.resources.UnknownResource"
+		);
 	}
 
 	function getHostname() {

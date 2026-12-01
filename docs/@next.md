@@ -452,6 +452,39 @@ function get(
 }
 ```
 
+##### Your own metadata
+
+**Available in:** Taffy 4.2+
+
+Taffy keeps every `taffy:` and `taffy_` key on a resource and its methods, including keys Taffy itself ignores. That lets you tag resources for your own code, such as an auth check in [onTaffyRequest](#ontaffyrequest). Taffy doesn't act on these keys. We suggest `taffy:ext:` for your own keys, so they won't clash with keys Taffy adds later.
+
+```cfscript
+component extends="taffy.core.resource" taffy:uri="/tickets" taffy:ext:auth="true" taffy:ext:role="admin" {
+
+	function get() taffy_ext_role="user" {
+		// "user": the method's key overrides the component's
+		var role = getTaffyMetadataValue("get", "taffy:ext:role");
+	}
+
+	function post() {
+		// "admin": post() sets no role of its own
+		var role = getTaffyMetadataValue("post", "taffy:ext:role");
+	}
+
+}
+```
+
+How Taffy reads the keys:
+
+- `taffy_ext_role` and `taffy:ext:role` are the same key. Taffy reports keys in colon form and accepts either form in lookups. In the `taffy_` form, every underscore stands for a colon. If one component or method sets both forms, the colon form wins.
+- Lucee doesn't allow colons in function attributes in script syntax, so use the `taffy_` form there. Tag syntax (`<cffunction taffy:ext:role="user">`) works with either form.
+- Method keys override component keys.
+- A component also gets the keys of the components it extends, so a shared base resource can set `taffy:ext:auth="true"` once. The resource's own value wins. Taffy's own settings, such as `taffy:uri` and `taffy:docs:group`, still come only from the resource itself.
+- A key without a value, such as `taffy_ext_public`, reads as an empty string.
+- Taffy caches the keys, so [reload](#reloadkey) after changing them. Every helper returns a copy, so changing it won't affect other requests.
+
+Read them with [getTaffyMetadata()](#gettaffymetadata-1) and [getTaffyMetadataValue()](#gettaffymetadatavalue) inside a resource, the **taffyMetadata** argument of [onTaffyRequest](#ontaffyrequest), or [getTaffyMetadata()](#gettaffymetadata) in your Application.cfc.
+
 #### In Serializers
 
 Serializers are used to take the data provided by a resource and serialize it into a format usable by the web service consumer. A single Serializer is capable of serializing native data objects (strings, numbers, queries, structures, arrays, etc) into 1 or more formats. Typical formats include JSON, XML, or YAML, but are not limited.
@@ -1002,6 +1035,24 @@ function getEnvironment(){
 
 Returns the external bean factory you have set into Taffy as `variables.framework.beanFactory`. Unlike `getBeanFactory()` this method always returns the external factory, even if using the `/resources` folder (which causes Taffy to use its internal Factory as well).
 
+#### getTaffyMetadata()
+
+**Available in:** Taffy 4.2+<br/>
+**Parameters:**
+
+- **beanName (string)** - The resource's bean name, as passed to the **cfc** argument of [onTaffyRequest](#ontaffyrequest).
+
+Returns a copy of the resource's [own metadata](#your-own-metadata): the component's keys, and each method's keys by method name. Method keys are not merged into the component's here. It throws `taffy.resources.UnknownResource` if no resource has that bean name.
+
+```cfscript
+function onTaffyRequestEnd(verb, cfc) {
+	var taffyMetadata = getTaffyMetadata(arguments.cfc);
+	// { "metadata": { "taffy:uri": "/tickets", "taffy:ext:role": "admin", ... },
+	//   "methods": { "get": { "taffy:ext:role": "user" }, "post": {} } }
+	return true;
+}
+```
+
 #### noContent()
 
 **Available in:** Taffy 3.3.0+<br/>
@@ -1055,6 +1106,7 @@ These requests used to fail with an exception, so they reached `onError` and you
 - **headers (struct)** - A structure containing each header from the request, as sent by the client.
 - **methodMetadata (struct)** - A structure containing any non-taffy metadata set on the requested resource method.
 - **matchedURI (string)** - The taffy:uri value, including unreplaced tokens, from the CFC that matches the request. (e.g. `/foo/{bar}`)
+- **taffyMetadata (struct)** - _(Taffy 4.2+)_ The resource's [own metadata](#your-own-metadata), with the keys of the method that handles the request overriding the component's. When no method handles the verb, only the component's keys.
 
 This method is optional, and allows you to inspect and potentially abort an API request in a way that adheres to the HTTP specification and REST best practices. If you choose not to override it (by implementing it in your Application.cfc), it will always return true, allowing the request to continue. If you implement it, you can check for things like an API key, or whether or not the customer has paid for your service, and return something other than the data that they are requesting.
 
@@ -1125,6 +1177,20 @@ function onTaffyRequest(verb, cfc, requestArgs, mime, head, methodMetadata){
 ```
 
 Here, if the user doesn't have the `datareader` role assigned, they'll get a 403 response.
+
+**methodMetadata** only covers the method. To set a role on the whole resource and override it per method, use [your own metadata](#your-own-metadata) and the **taffyMetadata** argument instead:
+
+```cfscript
+function onTaffyRequest(verb, cfc, requestArguments, mimeExt, headers, methodMetadata, matchedURI, taffyMetadata) {
+	if (structKeyExists(arguments.taffyMetadata, "taffy:ext:role")) {
+		var user = getUserFromApiKey(arguments.headers); // your code
+		if (!arrayFindNoCase(user.roles, arguments.taffyMetadata["taffy:ext:role"])) {
+			return noData().withStatus(403, "Not Authorized");
+		}
+	}
+	return true;
+}
+```
 
 #### onTaffyRequestEnd()
 
@@ -1212,6 +1278,40 @@ return rep(
     return row;
   })
 );
+```
+
+#### getTaffyMetadata()
+
+**Available in:** Taffy 4.2+<br/>
+**Parameters:**
+
+- **method (string)** - _(optional)_ A method name on this resource, such as `get`, or `getUser` for a method mapped with `taffy:verb`.
+- **merged (boolean)** - _(optional, default true)_ Pass false to get only the method's keys.
+
+Returns a copy of this resource's [own metadata](#your-own-metadata). Without a method, you get the component's keys. With a method, you get the component's keys with the method's keys on top. A method that sets no keys, or doesn't exist, adds nothing.
+
+```cfscript
+getTaffyMetadata();             // { "taffy:uri": "/tickets", "taffy:ext:auth": "true", "taffy:ext:role": "admin" }
+getTaffyMetadata("get");        // { "taffy:uri": "/tickets", "taffy:ext:auth": "true", "taffy:ext:role": "user" }
+getTaffyMetadata("get", false); // { "taffy:ext:role": "user" }
+```
+
+#### getTaffyMetadataValue()
+
+**Available in:** Taffy 4.2+<br/>
+**Parameters:**
+
+- **method (string)** - A method name on this resource. Pass `""` for the component's keys only.
+- **key (string)** - The key, in either form: `taffy:ext:role` or `taffy_ext_role`.
+- **defaultValue (any)** - _(optional, default "")_ Returned when neither the method nor the component sets the key.
+
+Returns one value from `getTaffyMetadata(method)`.
+
+```cfscript
+getTaffyMetadataValue("get", "taffy:ext:role");              // "user"
+getTaffyMetadataValue("post", "taffy_ext_role");             // "admin"
+getTaffyMetadataValue("post", "taffy:ext:undefined");        // ""
+getTaffyMetadataValue("post", "taffy:ext:undefined", "none"); // "none"
 ```
 
 #### noContent()

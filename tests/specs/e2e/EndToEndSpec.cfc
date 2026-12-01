@@ -280,6 +280,45 @@ component extends="testbox.system.BaseSpec" {
 
 			});
 
+			describe("Taffy metadata", function() {
+
+				it("should let a resource read its merged metadata", function() {
+					var res = apiRequest("/metadata");
+					expect(res.status_code).toBe(200);
+					expect(res.data["taffy:uri"]).toBe("/metadata");
+					expect(res.data["taffy:ext:role"]).toBe("user");
+					expect(res.data["taffy:ext:audience"]).toBe("ticket");
+					expect(res.data["taffy:ext:tier"]).toBe("gold");
+
+					var post = apiRequest(uri="/metadata", method="POST", body="{}");
+					expect(post.data.role).toBe("admin");
+					expect(post.data.missing).toBe("none");
+
+					var patch = apiRequest(uri="/metadata", method="POST", headers={ "X-HTTP-Method-Override": "PATCH" }, body="{}");
+					expect(patch.data["taffy:verb"]).toBe("PATCH");
+					expect(patch.data["taffy:ext:role"]).toBe("archivist");
+				});
+
+				it("should pass the requested method's merged metadata to onTaffyRequest", function() {
+					var res = apiRequest(uri="/metadata", headers={ "X-Echo-Taffy-Metadata": "true" });
+					expect(res.status_code).toBe(200);
+					expect(res.data.hook["taffy:ext:role"]).toBe("user");
+					expect(res.data.hook["taffy:ext:audience"]).toBe("ticket");
+					expect(res.data.hook["taffy:ext:tier"]).toBe("gold");
+					expect(res.data.api.metadata["taffy:ext:role"]).toBe("admin");
+					expect(res.data.api.methods.get["taffy:ext:role"]).toBe("user");
+
+					var patch = apiRequest(uri="/metadata", method="POST", headers={ "X-Echo-Taffy-Metadata": "true", "X-HTTP-Method-Override": "PATCH" }, body="{}");
+					expect(patch.data.hook["taffy:verb"]).toBe("PATCH");
+					expect(patch.data.hook["taffy:ext:role"]).toBe("archivist");
+
+					// the hook changed its argument on the first request
+					var again = apiRequest(uri="/metadata", headers={ "X-Echo-Taffy-Metadata": "true" });
+					expect(again.data.hook["taffy:ext:role"]).toBe("user");
+				});
+
+			});
+
 		});
 
 	}
