@@ -3,14 +3,20 @@ component extends="testbox.system.BaseSpec" {
 	private struct function apiRequest(
 		string query = "endpoint=/echo",
 		string config = "",
-		string method = "GET"
+		string method = "GET",
+		string body = ""
 	) {
 		var result = {};
 		var requestURL = "http://#cgi.server_name#:#cgi.server_port#/tests/testapi/index.cfm?" & arguments.query;
 		if (len(arguments.config)) {
 			requestURL &= "&robotsConfig=" & arguments.config;
 		}
-		cfhttp(url=requestURL, method=arguments.method, result="result", timeout=10);
+		cfhttp(url=requestURL, method=arguments.method, result="result", timeout=10) {
+			if (len(arguments.body)) {
+				cfhttpparam(type="header", name="Content-Type", value="application/json");
+				cfhttpparam(type="body", value=arguments.body);
+			}
+		}
 		return result;
 	}
 
@@ -55,7 +61,7 @@ component extends="testbox.system.BaseSpec" {
 			it("allows globalHeaders to override the policy, including routing errors", function() {
 				for (var query in ["endpoint=/echo", "endpoint=/missing"]) {
 					var res = apiRequest(query=query, config="global");
-					expect(res.responseHeader["X-Robots-Tag"]).toBe("index, follow");
+					expect(res.responseHeader["X-Robots-Tag"]).toBe("all, nofollow");
 				}
 			});
 
@@ -63,13 +69,24 @@ component extends="testbox.system.BaseSpec" {
 				var res = apiRequest(config="otherHeaders");
 				expect(res.responseHeader["X-Robots-Tag"]).toBe("noindex");
 				expect(res.responseHeader["X-Test-Header"]).toBe("present");
+				var missing = apiRequest(query="endpoint=/missing", config="otherHeaders");
+				expect(val(missing.statusCode)).toBe(404);
+				expect(missing.responseHeader["X-Robots-Tag"]).toBe("noindex");
+				expect(missing.responseHeader).notToHaveKey("X-Test-Header");
 			});
 
 			it("allows per-response overrides of the default, configured, and disabled policies", function() {
 				for (var config in ["", "custom", "global", "disabled"]) {
 					var res = apiRequest(query="endpoint=/echo&robotsScenario=override", config=config);
-					expect(res.responseHeader["X-Robots-Tag"]).toBe("index");
+					expect(res.responseHeader["X-Robots-Tag"]).toBe("all");
 				}
+			});
+
+			it("allows a deserializer error to override the robots policy", function() {
+				var res = apiRequest(config="deserializer", method="POST", body="{}");
+				expect(val(res.statusCode)).toBe(400);
+				expect(res.responseHeader["X-Robots-Tag"]).toBe("all");
+				expect(res.responseHeader["X-Deserializer"]).toBe("fixture");
 			});
 
 			it("leaves dashboard, public docs, and OpenAPI responses without an API robots policy", function() {

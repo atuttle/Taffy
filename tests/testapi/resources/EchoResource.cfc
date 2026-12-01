@@ -8,7 +8,7 @@ component extends="taffy.core.resource" taffy:uri="/echo" taffy_docs_group='Mess
 			return noContent();
 		}
 		if (arguments.robotsScenario == "override") {
-			return rep({ method: "GET", message: "echo" }).withHeaders({"x-robots-tag": "index"});
+			return rep({ method: "GET", message: "echo" }).withHeaders({"x-robots-tag": "all"});
 		}
 		return rep({ method: "GET", message: "echo" });
 	}

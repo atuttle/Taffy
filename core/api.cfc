@@ -193,11 +193,12 @@ component hint="Your Application.cfc should extend this class" {
 		}
 
 		// API responses default to noindex; documentation is handled above.
-		if (len(application._taffy.settings.robotsTag)) {
+		local.globalHeaders = getGlobalHeaders();
+		if (structKeyExists(local.globalHeaders, "X-Robots-Tag")) {
+			addHeaders({"X-Robots-Tag": local.globalHeaders["X-Robots-Tag"]});
+		} else if (len(application._taffy.settings.robotsTag)) {
 			cfheader(name="X-Robots-Tag", value=application._taffy.settings.robotsTag);
 		}
-		// Apply overrides before parsing so error responses use the same policy.
-		addHeaders(getGlobalHeaders());
 
 		// get request details
 		m.beforeParse = getTickCount();
@@ -251,6 +252,9 @@ component hint="Your Application.cfc should extend this class" {
 				cfheader(name="Access-Control-Allow-Headers", value=structKeyList(local.allowedHeaders));
 			}
 		}
+
+		// global headers
+		addHeaders(getGlobalHeaders());
 
 		// Now we know everything we need to know to service the request. let's service it!
 

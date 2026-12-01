@@ -28,10 +28,13 @@ component extends="taffy.core.api" {
 				variables.framework.robotsTag = "noindex, nofollow";
 				break;
 			case "global":
-				variables.framework.globalHeaders = {"x-robots-tag": "index, follow"};
+				variables.framework.globalHeaders = {"x-robots-tag": "all, nofollow"};
 				break;
 			case "otherHeaders":
 				variables.framework.globalHeaders = {"X-Test-Header": "present"};
+				break;
+			case "deserializer":
+				variables.framework.deserializer = "tests.fixtures.RobotsDeserializer";
 				break;
 		}
 	}
