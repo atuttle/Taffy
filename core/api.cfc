@@ -901,11 +901,15 @@ component hint="Your Application.cfc should extend this class" {
 			// method will be "" when un-implemented method is requested (e.g. OPTIONS)
 			requestObj.methodMetadata = {};
 		}
-		// a copy, so onTaffyRequest can't change what other requests see
-		requestObj.taffyMetadata = createObject("component", "taffy.core.resourceMetadata").mergeTaffyMetadata(
-			requestObj.matchDetails.taffyMetadata,
-			requestObj.method
-		);
+		// copies, so onTaffyRequest can't change what other requests see;
+		// endpoints cached before an in-place upgrade have no taffyMetadata until the next reload
+		requestObj.taffyMetadata = {};
+		if (structKeyExists(requestObj.matchDetails, "taffyMetadata")) {
+			requestObj.taffyMetadata = duplicate(requestObj.matchDetails.taffyMetadata.metadata);
+			if (structKeyExists(requestObj.matchDetails.taffyMetadata.methods, requestObj.method)) {
+				structAppend(requestObj.taffyMetadata, duplicate(requestObj.matchDetails.taffyMetadata.methods[requestObj.method]), true);
+			}
+		}
 
 		return requestObj;
 	}
@@ -1408,6 +1412,7 @@ component hint="Your Application.cfc should extend this class" {
 
 			// if it doesn't have any uris, then it's not a resource
 			if (arrayLen(local.uris)) {
+				local.taffyMetadata = local.resourceMetadata.getTaffyMetadata(local.cfcMetadata);
 				for (local.uri in local.uris) {
 					try {
 						local.uri = trim(local.uri);
@@ -1422,7 +1427,7 @@ component hint="Your Application.cfc should extend this class" {
 
 						throwExceptionIfURIDoesntBeginWithForwardSlash(local.uri, local.beanName);
 
-						local.endpoints[local.metaInfo.uriRegex] = { beanName = local.cachedBeanName, tokens = local.metaInfo.tokens, groupCount = local.metaInfo.groupCount, methods = {}, srcURI = local.uri, requiredArguments = {}, taffyMetadata = local.resourceMetadata.getTaffyMetadata(local.cfcMetadata) };
+						local.endpoints[local.metaInfo.uriRegex] = { beanName = local.cachedBeanName, tokens = local.metaInfo.tokens, groupCount = local.metaInfo.groupCount, methods = {}, srcURI = local.uri, requiredArguments = {}, taffyMetadata = local.taffyMetadata };
 						if (structKeyExists(local.cfcMetadata, "functions")) {
 							for (local.f in local.cfcMetadata.functions) {
 								if (local.f.name == "get" || local.f.name == "post" || local.f.name == "put" || local.f.name == "patch" || local.f.name == "delete" || local.f.name == "head" || local.f.name == "options") {
@@ -1781,8 +1786,10 @@ component hint="Your Application.cfc should extend this class" {
 
 	public struct function getTaffyMetadata(required string beanName) output="false" hint="A copy of the taffy:/taffy_ keys cached at startup for the resource onTaffyRequest names as cfc: { metadata: component keys, methods: { methodName: method keys } }" {
 		for (var regex in application._taffy.endpoints) {
-			if (application._taffy.endpoints[regex].beanName == arguments.beanName) {
-				return duplicate(application._taffy.endpoints[regex].taffyMetadata);
+			var endpoint = application._taffy.endpoints[regex];
+			if (endpoint.beanName == arguments.beanName) {
+				// endpoints cached before an in-place upgrade have no taffyMetadata until the next reload
+				return structKeyExists(endpoint, "taffyMetadata") ? duplicate(endpoint.taffyMetadata) : { "metadata": {}, "methods": {} };
 			}
 		}
 		throw(

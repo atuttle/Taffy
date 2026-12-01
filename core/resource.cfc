@@ -141,9 +141,9 @@ component hint="base class for taffy REST components" {
 	 * Returns a copy, so changing it doesn't affect later calls.
 	 */
 	public struct function getTaffyMetadata(string method = "", boolean merged = true) output="false" {
-		var reader = createObject("component", "taffy.core.resourceMetadata");
 		if (!structKeyExists(variables, "_taffyMetadata")) {
-			variables._taffyMetadata = reader.getTaffyMetadata(getMetaData(this));
+			variables._taffyMetadataReader = createObject("component", "taffy.core.resourceMetadata");
+			variables._taffyMetadata = variables._taffyMetadataReader.getTaffyMetadata(getMetaData(this));
 		}
 		if (!len(arguments.method)) {
 			return duplicate(variables._taffyMetadata.metadata);
@@ -151,7 +151,7 @@ component hint="base class for taffy REST components" {
 		if (!arguments.merged) {
 			return structKeyExists(variables._taffyMetadata.methods, arguments.method) ? duplicate(variables._taffyMetadata.methods[arguments.method]) : {};
 		}
-		return reader.mergeTaffyMetadata(variables._taffyMetadata, arguments.method);
+		return variables._taffyMetadataReader.mergeTaffyMetadata(variables._taffyMetadata, arguments.method);
 	}
 
 	/**
@@ -160,7 +160,7 @@ component hint="base class for taffy REST components" {
 	 */
 	public any function getTaffyMetadataValue(required string method, required string key, any defaultValue = "") output="false" {
 		var metadata = getTaffyMetadata(arguments.method);
-		var normalizedKey = createObject("component", "taffy.core.resourceMetadata").normalizeTaffyKey(arguments.key);
+		var normalizedKey = variables._taffyMetadataReader.normalizeTaffyKey(arguments.key);
 		return structKeyExists(metadata, normalizedKey) ? metadata[normalizedKey] : arguments.defaultValue;
 	}
 

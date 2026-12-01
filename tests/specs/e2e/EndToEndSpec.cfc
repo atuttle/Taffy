@@ -312,6 +312,11 @@ component extends="testbox.system.BaseSpec" {
 					expect(patch.data.hook["taffy:verb"]).toBe("PATCH");
 					expect(patch.data.hook["taffy:ext:role"]).toBe("archivist");
 
+					// no method handles DELETE, so the hook gets the component keys only
+					var unhandled = apiRequest(uri="/metadata", method="DELETE", headers={ "X-Echo-Taffy-Metadata": "true" });
+					expect(unhandled.data.hook["taffy:ext:role"]).toBe("admin");
+					expect(unhandled.data.hook).notToHaveKey("taffy:verb");
+
 					// the hook changed its argument on the first request
 					var again = apiRequest(uri="/metadata", headers={ "X-Echo-Taffy-Metadata": "true" });
 					expect(again.data.hook["taffy:ext:role"]).toBe("user");

@@ -459,7 +459,7 @@ function get(
 Taffy keeps every `taffy:` and `taffy_` key on a resource and its methods, including keys Taffy itself ignores. That lets you tag resources for your own code, such as an auth check in [onTaffyRequest](#ontaffyrequest). Taffy doesn't act on these keys. We suggest `taffy:ext:` for your own keys, so they won't clash with keys Taffy adds later.
 
 ```cfscript
-component extends="taffy.core.resource" taffy:uri="/tickets" taffy:ext:auth="true" taffy:ext:role="admin" {
+component extends="taffy.core.resource" taffy_uri="/tickets" taffy_ext_auth="true" taffy_ext_role="admin" {
 
 	function get() taffy_ext_role="user" {
 		// "user": the method's key overrides the component's
@@ -476,10 +476,10 @@ component extends="taffy.core.resource" taffy:uri="/tickets" taffy:ext:auth="tru
 
 How Taffy reads the keys:
 
-- `taffy_ext_role` and `taffy:ext:role` are the same key. Taffy reports keys in colon form and accepts either form in lookups. In the `taffy_` form, every underscore stands for a colon. If one component or method sets both forms, the colon form wins.
-- Lucee doesn't allow colons in function attributes in script syntax, so use the `taffy_` form there. Tag syntax (`<cffunction taffy:ext:role="user">`) works with either form.
+- `taffy_ext_role` and `taffy:ext:role` are the same key. Taffy reports keys in colon form and accepts either form in lookups. In the `taffy_` form, every underscore stands for a colon, so `taffy_ext_min_age` is `taffy:ext:min:age`. Don't put underscores inside your key names. If one component or method sets both forms, the colon form wins.
+- In script syntax, use the `taffy_` form: Lucee doesn't allow colons in function attributes, and some Adobe ColdFusion versions don't allow more than one colon. Tag syntax (`<cffunction taffy:ext:role="user">`) works with either form.
 - Method keys override component keys.
-- A component also gets the keys of the components it extends, so a shared base resource can set `taffy:ext:auth="true"` once. The resource's own value wins. Taffy's own settings, such as `taffy:uri` and `taffy:docs:group`, still come only from the resource itself.
+- A component also gets the keys of the components it extends, so a shared base resource can set `taffy_ext_auth="true"` once. The resource's own value wins. Taffy's own settings, such as `taffy:uri` and `taffy:docs:group`, still come only from the resource itself.
 - A key without a value, such as `taffy_ext_public`, reads as an empty string.
 - Taffy caches the keys, so [reload](#reloadkey) after changing them. Every helper returns a copy, so changing it won't affect other requests.
 

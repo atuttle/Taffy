@@ -144,6 +144,13 @@ component extends="testbox.system.BaseSpec" {
 					expect(api.getTaffyMetadata("metadataResource").methods.get["taffy:ext:role"]).toBe("user");
 				});
 
+				it("returns no keys for endpoints cached before an in-place upgrade", function() {
+					for (var regex in application._taffy.endpoints) {
+						structDelete(application._taffy.endpoints[regex], "taffyMetadata");
+					}
+					expect(new core.api().getTaffyMetadata("metadataResource")).toBe({ "metadata": {}, "methods": {} });
+				});
+
 				it("throws for an unknown bean name", function() {
 					var errorCode = "";
 					try {
