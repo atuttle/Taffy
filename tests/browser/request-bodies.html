@@ -38,9 +38,13 @@
 		for (var nullSupport of ['false', 'true']) {
 			await load(frame, '../fixtures/dashboard/index.cfm?dashboard&nullSupport=' + nullSupport);
 			var doc = frame.contentDocument;
-			var resource = doc.querySelector('.resource');
+			var resource = doc.querySelector('.resource[data-uri="/body/{id}"]');
 			assert(!!resource, 'dashboard loads with null support ' + nullSupport);
-			doc.querySelector('.resource-header').click();
+			var invalidResource = doc.querySelector('.resource[data-uri="/invalid-defaults"]');
+			assert(!!invalidResource, 'invalid typed defaults do not break the dashboard');
+			var invalidBody = frame.contentWindow.taffy.resources[invalidResource.dataset.beanName].post;
+			assert(Object.keys(invalidBody).length === 2 && Object.values(invalidBody).every(function(value) { return value === ''; }), 'uncastable numeric and boolean defaults are preserved');
+			resource.closest('.resource-panel').querySelector('.resource-header').click();
 			resource.querySelector('.token-input').value = '123';
 			resource.querySelector('.paramName').value = 'nullSupport';
 			for (var verb of ['POST', 'PUT', 'PATCH']) {

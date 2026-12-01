@@ -374,9 +374,9 @@
 																</cfif>
 																<cfset local.args[local.paramAttributes.name] = local.paramAttributes.default />
 																<!--- Some engines expose numeric/boolean defaults as strings. Preserve their JSON types. --->
-																<cfif structKeyExists(local.paramAttributes, "type") AND local.paramAttributes.type eq "numeric">
+																<cfif structKeyExists(local.paramAttributes, "type") AND local.paramAttributes.type eq "numeric" AND isNumeric(local.paramAttributes.default)>
 																	<cfset local.args[local.paramAttributes.name] = local.paramAttributes.default + 0 />
-																<cfelseif structKeyExists(local.paramAttributes, "type") AND local.paramAttributes.type eq "boolean">
+																<cfelseif structKeyExists(local.paramAttributes, "type") AND local.paramAttributes.type eq "boolean" AND isBoolean(local.paramAttributes.default)>
 																	<cfset local.args[local.paramAttributes.name] = javacast("boolean", local.paramAttributes.default) />
 																</cfif>
 															<cfelseif not structKeyExists(local.paramAttributes, "required") OR not local.paramAttributes.required>
