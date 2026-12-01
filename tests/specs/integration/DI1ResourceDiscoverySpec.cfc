@@ -6,12 +6,21 @@ component extends="testbox.system.BaseSpec" {
 		variables.baseURL = "http://#cgi.server_name#:#cgi.server_port#/tests/di1api/index.cfm";
 	}
 
-	private array function discoveredBeans(required boolean omitDirectoryAliases) {
+	private any function newFactory(required boolean omitDirectoryAliases) {
 		var factory = new tests.di1.ioc(
 			"/tests/fixtures/di1/model",
 			{ omitDirectoryAliases: arguments.omitDirectoryAliases }
 		);
-		var beans = listToArray(lcase(variables.api.getBeanListFromExternalFactory(factory)));
+		// Beans without a CFC. Discovery must not build them in either mode.
+		factory.addBean("startupValue", "not a resource");
+		factory.factoryBean("startupFactory", function() {
+			throw(message="Resource discovery built a factory bean");
+		});
+		return factory;
+	}
+
+	private array function discoveredBeans(required any factory) {
+		var beans = listToArray(lcase(variables.api.getBeanListFromExternalFactory(arguments.factory)));
 		arraySort(beans, "text");
 		return beans;
 	}
@@ -40,12 +49,20 @@ component extends="testbox.system.BaseSpec" {
 			// DI/1 lists each discovered bean under its name and a directory alias
 			// ("WidgetCollection" and "WidgetCollectionresource"). Taffy must use one.
 			it("registers each resource once under its directory alias", function() {
-				expect(discoveredBeans(false)).toBe(["widgetcollectionresource", "widgetmemberresource"]);
+				var factory = newFactory(false);
+				factory.declareBean("startupDeclared", "tests.fixtures.di1.UnbuildableBean");
+				expect(discoveredBeans(factory)).toBe(["widgetcollectionresource", "widgetmemberresource"]);
 			});
 
 			// With omitDirectoryAliases the bean name is the only entry (issue 276).
 			it("registers each resource once under its bean name when directory aliases are omitted", function() {
-				expect(discoveredBeans(true)).toBe(["widgetcollection", "widgetmember"]);
+				expect(discoveredBeans(newFactory(true))).toBe(["widgetcollection", "widgetmember"]);
+			});
+
+			it("keeps a manual alias instead of the bean name when directory aliases are omitted", function() {
+				var factory = newFactory(true);
+				factory.addAlias("widgets", "WidgetCollection");
+				expect(discoveredBeans(factory)).toBe(["widgetmember", "widgets"]);
 			});
 
 			it("serves the discovered resources with and without directory aliases", function() {
