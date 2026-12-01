@@ -5,7 +5,7 @@ component output="false" {
 	this.transients = {};
 
 	public function init(externalBeanFactory) {
-		if (structKeyExists(arguments, "externalBeanFactory")) {
+		if (!isNull(arguments.externalBeanFactory)) {
 			this.externalBeanFactory = arguments.externalBeanFactory;
 		}
 		return this;
@@ -53,7 +53,7 @@ component output="false" {
 	}
 
 	private boolean function externalBeanExists(required beanName) output="false" {
-		return structKeyExists(this, "externalBeanFactory") and this.externalBeanFactory.containsBean(arguments.beanName);
+		return !isNull(this.externalBeanFactory) and this.externalBeanFactory.containsBean(arguments.beanName);
 	}
 
 	public void function loadBeansFromPath(
