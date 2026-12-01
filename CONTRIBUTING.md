@@ -102,14 +102,19 @@ Taffy uses LessCSS to style the dashboard and documentation. To compile changes 
 
 ### Tests
 
-_⚠️ Unfortunately our test suite doesn't currently run. We're [working on getting it setup on GitHub Actions](https://github.com/atuttle/Taffy/issues/415) and your help doing so would be greatly appreciated._
+Please include test cases for anything you add or change. Install [CommandBox](https://www.ortussolutions.com/products/commandbox), then run:
 
-If at all possible, please include test cases for anything you add or change. To run the tests, you must have [MxUnit](https://mxunit.org/) installed at `/mxunit` (not just a global mapping, put the folder in your web-root, as there are CSS/JS/etc assets that will be needed).
+```sh
+box install
+box server start cfengine=adobe@2021 port=8080
+box testbox run runner=http://localhost:8080/tests/runner.cfm
+box server stop
+```
 
-1. Clone the Taffy repo to `/taffy` in your web root.
-1. Point your browser at `http://localhost/taffy/tests/` to initialize the test-harness API that the tests will use
-1. Point your browser at `http://localhost/taffy/tests/tests/` to run the test suite.
+Use the server's actual port in the runner URL. The suite uses TestBox 4.5 because Taffy 4 still supports ACF 2016 and 2018; TestBox 6 requires ACF 2021+. Keep the dependency on the 4.x line until that support is removed.
 
-If you are on vanilla Tomcat or another app server (most Lucee users are), you may find that you need to [add an additional servlet mapping](https://docs.taffy.io/#/3.3.0?id=tomcat-jboss-and-other-app-server-idiosyncrasies) to get the tests to run.
+GitHub Actions runs the suite on Lucee 5–8 and ACF 2016/2021. Use Java 8 for ACF 2016, Java 11 for ACF 2021 and Lucee 5–7, and Java 21 for Lucee 8. The existing `start:lucee5`, `start:lucee6`, and `start:lucee7` scripts and their matching `test:`/`stop:` scripts also work locally.
+
+For Lucee 7/8, follow the workflow's CFConfig workaround before starting the server: uninstall the system `commandbox-cfconfig` module and create a `taffy` symlink to the repository root so `taffy.core.api` can resolve.
 
 Please [report any errors or failures as bugs](https://github.com/atuttle/Taffy/issues), and be sure to include relevant platform information.

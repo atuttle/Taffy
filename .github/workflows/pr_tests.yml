@@ -17,10 +17,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cfengine:
-          - lucee@5
-          - lucee@6
-          - lucee@7
+        include:
+          - cfengine: lucee@5
+            java: "11"
+          - cfengine: lucee@6
+            java: "11"
+          - cfengine: lucee@7
+            java: "11"
+          - cfengine: lucee@8
+            java: "21"
+          - cfengine: adobe@2016
+            java: "8"
+          - cfengine: adobe@2021
+            java: "11"
 
     steps:
       - name: Checkout Repository
@@ -30,7 +39,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: "temurin"
-          java-version: "11"
+          java-version: ${{ matrix.java }}
 
       - name: Setup CommandBox
         uses: Ortus-Solutions/setup-commandbox@v2.0.1
@@ -42,8 +51,8 @@ jobs:
 
       - name: Start Server
         run: |
-          # Uninstall CFConfig for Lucee 7 (CFConfig doesn't support it yet)
-          if [[ "${{ matrix.cfengine }}" == "lucee@7" ]]; then
+          # CFConfig doesn't support Lucee 7+ yet.
+          if [[ "${{ matrix.cfengine }}" == "lucee@7" || "${{ matrix.cfengine }}" == "lucee@8" ]]; then
             box uninstall commandbox-cfconfig --system
             # CFConfig normally applies the /Taffy CFML mapping from .cfconfig.json.
             # Without it, extends="taffy.core.api" can't resolve at compile time.

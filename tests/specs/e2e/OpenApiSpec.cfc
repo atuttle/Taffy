@@ -10,7 +10,10 @@ component extends="testbox.system.BaseSpec" {
 	private struct function fetchSpec(string param = "openapi") {
 		var result = {};
 		cfhttp(url="#variables.baseURL#?#arguments.param#", method="GET", result="result", timeout=10, charset="utf-8");
-		return result;
+		return {
+			status_code: val(result.statusCode),
+			fileContent: result.fileContent
+		};
 	}
 
 	function run() {
