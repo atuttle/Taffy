@@ -46,8 +46,10 @@
 				mode('group');
 				var groups = Array.from(accordion.querySelectorAll('.resource-group'));
 				assert(groups.length === 2, view + ': one group per label');
-				assert(groups.map(function(group) { return group.firstChild.textContent; }).join(',') === 'echo,Messaging', view + ': groups sorted alphabetically');
-				var messaging = groups.find(function(group) { return group.firstChild.textContent === 'Messaging'; });
+				var groupLabel = 'Messaging & "Mail"';
+				assert(groups.map(function(group) { return group.firstChild.textContent; }).join(',') === 'echo,' + groupLabel, view + ': groups sorted alphabetically');
+				var messaging = groups.find(function(group) { return group.firstChild.textContent === groupLabel; });
+				assert(messaging && messaging.querySelector('.resource-panel').dataset.group === groupLabel, view + ': quotes and ampersands round-trip through attributes and headings');
 				assert(messaging.querySelectorAll('.resource-panel').length === 2, view + ': both metadata forms share one group');
 				assert(panels.some(function(panel) { return panel.querySelector('.resource-uri').textContent === '/echo/{id}'; }), view + ': full URIs retained');
 				var inbox = panels.find(function(panel) { return panel.dataset.sortUri === '/inbox'; });

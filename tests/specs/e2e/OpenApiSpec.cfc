@@ -37,8 +37,8 @@ component extends="testbox.system.BaseSpec" {
 
 			it("groups explicit metadata across paths and defaults to URI segments", function() {
 				var spec = deserializeJSON(fetchSpec().fileContent);
-				expect(spec.paths["/echo"].get.tags).toBe(["Messaging"]);
-				expect(spec.paths["/inbox"].get.tags).toBe(["Messaging"]);
+				expect(spec.paths["/echo"].get.tags).toBe(['Messaging & "Mail"']);
+				expect(spec.paths["/inbox"].get.tags).toBe(['Messaging & "Mail"']);
 				expect(spec.paths["/echo/{id}"].get.tags).toBe(["echo"]);
 				expect(spec.paths["/inbox"].get.summary).toBe("Your inbox");
 			});

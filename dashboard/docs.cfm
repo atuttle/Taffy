@@ -59,7 +59,7 @@
 						<cfelseif structKeyExists(local.beanMeta, "taffy_docs_name")>
 							<cfset local.displayName = local.beanMeta['taffy_docs_name'] />
 						</cfif>
-						<div class="resource-panel" data-group="#encodeForHTMLAttribute(local.resourceMetadata.getGroup(local.beanMeta, local.currentResource.srcUri))#" data-sort-name="#lCase(local.displayName)#" data-sort-uri="#lCase(local.currentResource.srcUri)#">
+						<div class="resource-panel" data-group="#xmlFormat(local.resourceMetadata.getGroup(local.beanMeta, local.currentResource.srcUri))#" data-sort-name="#lCase(local.displayName)#" data-sort-uri="#lCase(local.currentResource.srcUri)#">
 							<div class="resource-header" data-target="#local.currentResource.beanName#">
 								<span class="resource-name">#local.displayName#</span>
 								<span class="resource-meta">

@@ -7,8 +7,12 @@ component extends="testbox.system.BaseSpec" {
 					var result = {};
 					cfhttp(url="http://#cgi.server_name#:#cgi.server_port#/tests/testapi/index.cfm?#view#", result="result", timeout=10);
 					expect(val(result.statusCode)).toBe(200);
-					expect(result.fileContent).toInclude('data-group="Messaging"');
-					expect(result.fileContent).toInclude('data-group="echo"');
+					var labels = [];
+					for (var attribute in reMatch('data-group="[^"]*"', result.fileContent)) {
+						arrayAppend(labels, xmlParse("<resource " & attribute & " />").xmlRoot.xmlAttributes["data-group"]);
+					}
+					expect(labels).toInclude('Messaging & "Mail"');
+					expect(labels).toInclude("echo");
 					expect(result.fileContent).toInclude('data-sort="group"');
 					expect(result.fileContent).toInclude('id="resourceSearch"');
 					expect(result.fileContent).toInclude('>Your inbox</span>');

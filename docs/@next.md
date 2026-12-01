@@ -213,6 +213,8 @@ The generated document can be dropped into [Swagger UI](https://swagger.io/tools
 | Parameter `default`                        | Argument `default` (when non-empty)                                                                                    |
 | Response content types                     | MIME types from all registered serializers (via `taffy:mime`)                                                          |
 
+**Upgrading from Taffy 4.0.x:** OpenAPI tags now use resource groups instead of `taffy:docs:name` or the bean name. This changes Swagger UI grouping and can change generated client API class names, since [OpenAPI Generator uses tags to organize API classes](https://openapi-generator.tech/docs/spec-info/). Set each resource's `taffy_docs_group` to its previous tag if you need to preserve that organization.
+
 ### Hiding things from the spec
 
 The same metadata flags that hide resources from the dashboard also hide them from the OpenAPI spec:
@@ -296,6 +298,8 @@ You can use this property to change the name of a resource as it appears in the 
 ##### taffy:docs:group
 
 Resources share the same groups in the dashboard, generated docs, and OpenAPI tags. By default the group is the first URI segment: `/messages` and `/messages/{id}` belong to `messages`. The root URI `/` belongs to `/`.
+
+Version-prefixed URIs such as `/v1/messages` default to `v1`; a URI starting with a token such as `/{tenant}/messages` defaults to `{tenant}`. Use an explicit group for a more meaningful label.
 
 Use `taffy:docs:group` or `taffy_docs_group` to override this. For example, these resources both belong to `Messaging`, despite their different paths:
 
