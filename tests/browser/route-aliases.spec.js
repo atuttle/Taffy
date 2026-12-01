@@ -12,9 +12,9 @@ for (const view of ['dashboard', 'docs']) {
 			const others = uris.filter((path) => path !== uri);
 
 			await panel(uri).locator('.resource-header').click();
-			await expect(panel(uri).locator('> .resource-content')).toHaveClass(/\bopen\b/);
+			await expect(panel(uri).locator('.resource-content')).toHaveClass(/\bopen\b/);
 			for (const other of others) {
-				await expect(panel(other).locator('> .resource-content')).not.toHaveClass(/\bopen\b/);
+				await expect(panel(other).locator('.resource-content')).not.toHaveClass(/\bopen\b/);
 			}
 
 			if (view === 'dashboard') {
