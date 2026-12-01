@@ -1228,11 +1228,34 @@ component hint="Your Application.cfc should extend this class" {
 		} else if (beanFactoryMeta.name contains "ioc") {
 			// this isn't a perfect test (contains "ioc") but it's all we can do for now...
 			local.beanInfo = arguments.bf.getBeanInfo().beanInfo;
-			local.beanList = "";
+			// DI/1 lists a bean under its name and under any aliases, which share the bean's info.
+			// Taffy keeps the aliases ("userResource") so each resource registers once (#102).
+			// With omitDirectoryAliases there are no directory aliases, so also keep CFCs that
+			// declare a Taffy URI and that no alias covers (#276). Other beans stay unbuilt.
+			local.config = structKeyExists(arguments.bf, "getConfig") ? arguments.bf.getConfig() : {};
+			local.useBeanNames = structKeyExists(local.config, "omitDirectoryAliases") && local.config.omitDirectoryAliases;
+			local.aliasedBeans = {};
 			for (local.beanName in local.beanInfo) {
 				if (
 					structKeyExists(local.beanInfo[local.beanName], "name")
 					&& local.beanName != local.beanInfo[local.beanName].name
+				) {
+					local.aliasedBeans[local.beanInfo[local.beanName].name] = true;
+				}
+			}
+			local.beanList = "";
+			for (local.beanName in local.beanInfo) {
+				if (
+					structKeyExists(local.beanInfo[local.beanName], "name")
+					&& (
+						local.beanName != local.beanInfo[local.beanName].name
+						|| (
+							local.useBeanNames
+							&& structKeyExists(local.beanInfo[local.beanName], "cfc")
+							&& !structKeyExists(local.aliasedBeans, local.beanName)
+							&& declaresTaffyURI(local.beanInfo[local.beanName].cfc)
+						)
+					)
 					&& isInstanceOf(arguments.bf.getBean(local.beanName), "taffy.core.resource")
 				) {
 					local.beanList = listAppend(local.beanList, local.beanName);
@@ -1241,6 +1264,13 @@ component hint="Your Application.cfc should extend this class" {
 			return local.beanList;
 		}
 		return "";
+	}
+
+	// Only CFCs with a URI become endpoints (see cacheBeanMetaData), so checking metadata first
+	// avoids building other beans. Lucee runs the CFC body to read it, as DI/1 discovery already does.
+	private boolean function declaresTaffyURI(required string cfcPath) output="false" {
+		var meta = getComponentMetadata(arguments.cfcPath);
+		return structKeyExists(meta, "taffy_uri") || structKeyExists(meta, "taffy:uri");
 	}
 
 	private string function getBeanListFromColdSpring(required bf) output="false" {
