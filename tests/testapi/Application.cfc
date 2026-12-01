@@ -45,6 +45,14 @@ component extends="taffy.core.api" {
 		return true;
 	}
 
+	function validCacheExists(cacheKey) {
+		return structKeyExists(request._taffyRequest.headers, "X-Test-Cache-Hit");
+	}
+
+	function getCachedResponse(cacheKey) {
+		return rep({ cached: true });
+	}
+
 	function onTaffyMissingArguments(verb, cfc, requestArguments, mimeExt, headers, methodMetadata, matchedURI, missingArguments) {
 		if (structKeyExists(arguments.headers, "X-Custom-Missing-Arguments")) {
 			return rep({ missing: arguments.missingArguments }).withStatus(422, "Unprocessable Entity");

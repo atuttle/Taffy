@@ -190,6 +190,12 @@ component extends="testbox.system.BaseSpec" {
 					expect(res.data.error).toBe("The following required fields were missing from your request: userId");
 				});
 
+				it("should serve a cached response without checking arguments", function() {
+					var res = apiRequest(uri="/required/5", headers={ "X-Test-Cache-Hit": "true" });
+					expect(res.status_code).toBe(200);
+					expect(res.data.cached).toBeTrue();
+				});
+
 				it("should let the application override the response", function() {
 					var res = apiRequest(uri="/required/5", method="POST", body='{}', headers={ "X-Custom-Missing-Arguments": "true" });
 					expect(res.status_code).toBe(422);

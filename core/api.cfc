@@ -309,19 +309,7 @@ component hint="Your Application.cfc should extend this class" {
 				}
 			} else {
 				// send request to service
-				local.missingArguments = getMissingArguments(_taffyRequest.matchDetails, _taffyRequest.method, _taffyRequest.requestArguments);
-				if (arrayLen(local.missingArguments)) {
-					_taffyRequest.result = onTaffyMissingArguments(
-						_taffyRequest.verb,
-						_taffyRequest.matchDetails.beanName,
-						_taffyRequest.requestArguments,
-						_taffyRequest.returnMimeExt,
-						_taffyRequest.headers,
-						_taffyRequest.methodMetadata,
-						local.parsed.matchDetails.srcUri,
-						local.missingArguments
-					);
-				} else if (structKeyExists(_taffyRequest.matchDetails.methods, _taffyRequest.verb)) {
+				if (structKeyExists(_taffyRequest.matchDetails.methods, _taffyRequest.verb)) {
 					// check the cache before we call the resource
 					m.cacheCheckTime = getTickCount();
 					local.cacheKey = getCacheKey(
@@ -340,31 +328,45 @@ component hint="Your Application.cfc should extend this class" {
 						} else {
 							structDelete(m, "cacheCheckTime");
 						}
-						// returns a representation-object
-						m.beforeResource = getTickCount();
-						_taffyRequest.result = invoke(
-							application._taffy.factory.getBean(_taffyRequest.matchDetails.beanName),
-							_taffyRequest.method,
-							_taffyRequest.requestArguments
-						);
-						m.afterResource = getTickCount();
-						m.resourceTime = m.afterResource - m.beforeResource;
-						if (!isDefined("_taffyRequest.result")) {
-							throw(
-								message="Resource did not return a value",
-								detail="The resource is expected to return a call to rep()/representationOf() or noData(). It appears there was no return at all.",
-								errorcode="taffy.resources.ResourceReturnsNothing"
+						local.missingArguments = getMissingArguments(_taffyRequest.matchDetails, _taffyRequest.method, _taffyRequest.requestArguments);
+						if (arrayLen(local.missingArguments)) {
+							_taffyRequest.result = onTaffyMissingArguments(
+								_taffyRequest.verb,
+								_taffyRequest.matchDetails.beanName,
+								_taffyRequest.requestArguments,
+								_taffyRequest.returnMimeExt,
+								_taffyRequest.headers,
+								_taffyRequest.methodMetadata,
+								local.parsed.matchDetails.srcUri,
+								local.missingArguments
 							);
-						}
-						// If the type returned is not an instance of baseSerializer, wrap it with a call to rep().
-						// This way we can directly return the object instead of a serializer from resource actions.
-						if (!isSerializerInstance(_taffyRequest.result)) {
-							_taffyRequest.result = rep(_taffyRequest.result);
-						}
-						if (ucase(_taffyRequest.verb) == "GET" && structKeyExists(local, "cacheKey")) {
-							m.cacheSaveStart = getTickCount();
-							setCachedResponse(local.cacheKey, _taffyRequest.result);
-							m.cacheSaveTime = getTickCount() - m.cacheSaveStart;
+						} else {
+							// returns a representation-object
+							m.beforeResource = getTickCount();
+							_taffyRequest.result = invoke(
+								application._taffy.factory.getBean(_taffyRequest.matchDetails.beanName),
+								_taffyRequest.method,
+								_taffyRequest.requestArguments
+							);
+							m.afterResource = getTickCount();
+							m.resourceTime = m.afterResource - m.beforeResource;
+							if (!isDefined("_taffyRequest.result")) {
+								throw(
+									message="Resource did not return a value",
+									detail="The resource is expected to return a call to rep()/representationOf() or noData(). It appears there was no return at all.",
+									errorcode="taffy.resources.ResourceReturnsNothing"
+								);
+							}
+							// If the type returned is not an instance of baseSerializer, wrap it with a call to rep().
+							// This way we can directly return the object instead of a serializer from resource actions.
+							if (!isSerializerInstance(_taffyRequest.result)) {
+								_taffyRequest.result = rep(_taffyRequest.result);
+							}
+							if (ucase(_taffyRequest.verb) == "GET" && structKeyExists(local, "cacheKey")) {
+								m.cacheSaveStart = getTickCount();
+								setCachedResponse(local.cacheKey, _taffyRequest.result);
+								m.cacheSaveTime = getTickCount() - m.cacheSaveStart;
+							}
 						}
 					}
 				} else if (!listFind(local.allowVerbs, _taffyRequest.verb)) {
