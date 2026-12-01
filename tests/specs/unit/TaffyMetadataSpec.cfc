@@ -29,7 +29,8 @@ component extends="testbox.system.BaseSpec" {
 					expect(metadata["taffy:ext:audience"]).toBe("ticket");
 					expect(metadata["taffy:ext:auth"]).toBe("true");
 					expect(metadata["taffy:ext:tier"]).toBe("gold");
-					expect(metadata["taffy:ext:flag"]).toBe("");
+					// a key without a value is kept; engines differ on its value ("" or true)
+					expect(metadata).toHaveKey("taffy:ext:flag");
 				});
 
 				it("prefers the colon form when one element sets both forms", function() {

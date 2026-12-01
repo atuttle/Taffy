@@ -480,7 +480,7 @@ How Taffy reads the keys:
 - In script syntax, use the `taffy_` form: Lucee doesn't allow colons in function attributes, and some Adobe ColdFusion versions don't allow more than one colon. Tag syntax (`<cffunction taffy:ext:role="user">`) works with either form.
 - Method keys override component keys.
 - A component also gets the keys of the components it extends, so a shared base resource can set `taffy_ext_auth="true"` once. The resource's own value wins. Taffy's own settings, such as `taffy:uri` and `taffy:docs:group`, still come only from the resource itself.
-- A key without a value, such as `taffy_ext_public`, reads as an empty string.
+- A key without a value, such as `taffy_ext_public`, is kept, but engines give it different values: an empty string on Lucee 5–6 and Adobe ColdFusion, `true` on Lucee 7.1 and 8. Check it with `structKeyExists()`.
 - Taffy caches the keys, so [reload](#reloadkey) after changing them. Reload after upgrading Taffy, too: until then **taffyMetadata** and the Application.cfc [getTaffyMetadata()](#gettaffymetadata) return no keys. Every helper returns a copy, so changing it won't affect other requests.
 
 Read them with [getTaffyMetadata()](#gettaffymetadata-1) and [getTaffyMetadataValue()](#gettaffymetadatavalue) inside a resource, the **taffyMetadata** argument of [onTaffyRequest](#ontaffyrequest), or [getTaffyMetadata()](#gettaffymetadata) in your Application.cfc.
