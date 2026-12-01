@@ -792,7 +792,8 @@ component hint="Your Application.cfc should extend this class" {
 			throwError(404, "Not Found");
 		}
 
-		// get the cfc name and token array for the matching regex
+		// get the cfc name and token array for the matching regex;
+		// later lookups use this one copy, so a reload mid-request can't mix two caches
 		requestObj.matchDetails = application._taffy.endpoints[requestObj.matchingRegex];
 
 		// which verb is requested?
@@ -803,8 +804,8 @@ component hint="Your Application.cfc should extend this class" {
 			requestObj.verb = httpMethodOverride;
 		}
 
-		if (structKeyExists(application._taffy.endpoints[requestObj.matchingRegex].methods, requestObj.verb)) {
-			requestObj.method = application._taffy.endpoints[requestObj.matchingRegex].methods[requestObj.verb];
+		if (structKeyExists(requestObj.matchDetails.methods, requestObj.verb)) {
+			requestObj.method = requestObj.matchDetails.methods[requestObj.verb];
 		} else {
 			requestObj.method = "";
 		}
@@ -896,7 +897,7 @@ component hint="Your Application.cfc should extend this class" {
 
 		// get the method metadata (if any) for onTaffyRequest
 		if (requestObj.method != "") {
-			requestObj.methodMetadata = application._taffy.endpoints[requestObj.matchingRegex].metadata[requestObj.method];
+			requestObj.methodMetadata = requestObj.matchDetails.metadata[requestObj.method];
 		} else {
 			// method will be "" when un-implemented method is requested (e.g. OPTIONS)
 			requestObj.methodMetadata = {};

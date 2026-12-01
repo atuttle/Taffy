@@ -1042,7 +1042,7 @@ Returns the external bean factory you have set into Taffy as `variables.framewor
 
 - **beanName (string)** - The resource's bean name, as passed to the **cfc** argument of [onTaffyRequest](#ontaffyrequest).
 
-Returns a copy of the resource's [own metadata](#your-own-metadata): the component's keys, and each method's keys by method name. Method keys are not merged into the component's here. It throws `taffy.resources.UnknownResource` if no resource has that bean name.
+Returns a copy of the resource's [own metadata](#your-own-metadata): the component's keys, and each method's keys by method name. Method keys are not merged into the component's here. It throws `taffy.resources.UnknownResource` if no resource has that bean name. If several resources share one `taffy:aopbean` bean, they share its name too, and this returns the first one's keys; use the **taffyMetadata** argument of onTaffyRequest there.
 
 ```cfscript
 function onTaffyRequestEnd(verb, cfc) {
