@@ -52,6 +52,8 @@
 				<cfoutput>
 					<cfloop from="1" to="#arrayLen(application._taffy.uriMatchOrder)#" index="local.resource">
 						<cfset local.currentResource = application._taffy.endpoints[application._taffy.uriMatchOrder[local.resource]] />
+						<!--- Same per-URI id as the dashboard: route aliases give one resource several panels. --->
+						<cfset local.resourceHTTPID = rereplace(local.currentResource.beanName & "_" & hash(local.currentResource.srcURI), "[^0-9a-zA-Z_]", "_", "all") />
 						<cfset local.bean = application._taffy.factory.getBean(local.currentResource.beanName) />
 						<cfset local.beanMeta = getMetaData(local.bean) />
 						<cfif structKeyExists(local.beanMeta, "taffy_docs_hide") OR structKeyExists(local.beanMeta, "taffy:docs:hide")>
@@ -64,7 +66,7 @@
 							<cfset local.displayName = local.beanMeta['taffy_docs_name'] />
 						</cfif>
 						<div class="resource-panel" data-group="#xmlFormat(local.resourceMetadata.getGroup(local.beanMeta, local.currentResource.srcUri))#" data-sort-name="#lCase(local.displayName)#" data-sort-uri="#lCase(local.currentResource.srcUri)#">
-							<div class="resource-header" data-target="#local.currentResource.beanName#">
+							<div class="resource-header" data-target="#local.resourceHTTPID#">
 								<span class="resource-name">#local.displayName#</span>
 								<span class="resource-meta">
 									<code class="resource-uri">#local.currentResource.srcUri#</code>
@@ -75,7 +77,7 @@
 									</cfloop>
 								</span>
 							</div>
-							<div class="resource-content" id="#local.currentResource.beanName#">
+							<div class="resource-content" id="#local.resourceHTTPID#">
 								<cfset local.metadata = getMetaData(application._taffy.factory.getBean(local.currentResource.beanName)) />
 								<cfset local.docData = getHintsFromMetadata(local.metadata) />
 								<cfif structKeyExists(local.docData, 'hint')>
@@ -112,11 +114,11 @@
 										</cfloop>
 										<cfif arrayLen(local.visibleParams) gt 0>
 											<div class="doc-accordion">
-												<button type="button" class="doc-accordion-trigger" data-target="#local.currentResource.beanName#_#local.func.name#_inputs">
+												<button type="button" class="doc-accordion-trigger" data-target="#local.resourceHTTPID#_#local.func.name#_inputs">
 													Inputs
 													<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
 												</button>
-												<div class="doc-accordion-content" id="#local.currentResource.beanName#_#local.func.name#_inputs">
+												<div class="doc-accordion-content" id="#local.resourceHTTPID#_#local.func.name#_inputs">
 													<cfloop array="#local.visibleParams#" index="local.param">
 														<div class="param-item">
 															<cfif not structKeyExists(local.param, 'required') or not local.param.required>
@@ -173,11 +175,11 @@
 										</cfloop>
 										<cfif hasSample>
 											<div class="doc-accordion">
-												<button type="button" class="doc-accordion-trigger" data-target="#local.currentResource.beanName#_#local.func.name#_sample">
+												<button type="button" class="doc-accordion-trigger" data-target="#local.resourceHTTPID#_#local.func.name#_sample">
 													Sample Response
 													<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
 												</button>
-												<div class="doc-accordion-content sample-response-content" id="#local.currentResource.beanName#_#local.func.name#_sample">
+												<div class="doc-accordion-content sample-response-content" id="#local.resourceHTTPID#_#local.func.name#_sample">
 													<pre class="response-body"><code class="json-format">#serializeJson(sample)#</code></pre>
 												</div>
 											</div>
