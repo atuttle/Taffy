@@ -65,12 +65,13 @@ component extends="testbox.system.BaseSpec" {
 				}
 			});
 
-			it("matches header names case-insensitively in case-sensitive global structs", function() {
+			// Lucee 5 has no case-sensitive struct type.
+			it(title="matches header names case-insensitively in case-sensitive global structs", body=function() {
 				for (var query in ["endpoint=/echo", "endpoint=/missing"]) {
 					var res = apiRequest(query=query, config="caseSensitive");
 					expect(res.responseHeader["X-Robots-Tag"]).toBe("all");
 				}
-			});
+			}, skip=structKeyExists(server, "lucee") && val(server.lucee.version) < 6);
 
 			it("keeps the default when unrelated global headers are configured", function() {
 				var res = apiRequest(config="otherHeaders");
