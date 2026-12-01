@@ -12,6 +12,12 @@ css/*
 node_modules/*
 package-lock.json
 
+# Playwright
+!/tests/browser/package-lock.json
+/tests/browser/node_modules/
+/tests/browser/playwright-report/
+/tests/browser/test-results/
+
 #testbox
 tests/testbox
 

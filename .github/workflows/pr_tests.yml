@@ -51,6 +51,19 @@ jobs:
       - name: Install Dependencies
         run: box install
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tests/browser/package-lock.json
+
+      - name: Install Playwright and Chromium
+        working-directory: tests/browser
+        run: |
+          npm ci
+          npx playwright install --with-deps --only-shell chromium
+
       - name: Start Server
         run: |
           # CFConfig doesn't support Lucee 7+ yet.
@@ -62,26 +75,16 @@ jobs:
             ln -s . taffy
           fi
           box server start cfengine=${{ matrix.cfengine }} port=8080 --debug
-          # Wait for server to be ready
-          sleep 10
-          # Verify server is running
-          curl -s http://localhost:8080/ || echo "Server may not have dashboard enabled"
+          curl --silent --show-error --retry 5 --retry-connrefused --max-time 10 \
+            --output /dev/null http://localhost:8080/
 
       - name: Run Tests
         run: |
           box testbox run runner="http://localhost:8080/tests/runner.cfm" verbose=true
 
-      - name: Test dashboard and docs in Chrome
-        run: |
-          mkdir -p tests/results
-          google-chrome --headless --no-sandbox --disable-gpu --dump-dom --timeout=30000 --virtual-time-budget=15000 \
-            http://localhost:8080/tests/browser/resource-groups.html \
-            > tests/results/resource-groups.html 2> tests/results/browser.log
-          grep -q 'data-status="passed"' tests/results/resource-groups.html
-          google-chrome --headless --no-sandbox --disable-gpu --dump-dom --timeout=30000 --virtual-time-budget=15000 \
-            http://localhost:8080/tests/browser/request-bodies.html \
-            > tests/results/request-bodies.html 2> tests/results/request-bodies-browser.log
-          grep -q 'data-status="passed"' tests/results/request-bodies.html
+      - name: Test dashboard and docs in Chromium
+        working-directory: tests/browser
+        run: npm test
 
       - name: Stop Server
         if: always()
@@ -92,7 +95,15 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: test-results-${{ matrix.cfengine }}
+          path: .logs/
+          if-no-files-found: ignore
+
+      - name: Upload Playwright Failure Artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-${{ matrix.cfengine }}
           path: |
-            tests/results/
-            .logs/
+            tests/browser/playwright-report/
+            tests/browser/test-results/
           if-no-files-found: ignore

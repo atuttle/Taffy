@@ -1,4 +1,4 @@
-// Hidden so the dashboard and docs fixtures (tests/browser/resource-groups.html) keep their resource list.
+// Hidden so the dashboard and docs fixtures (tests/browser/resource-groups.spec.js) keep their resource list.
 component extends="taffy.core.resource" taffy:uri="/required/{id}" taffy_dashboard_hide taffy_docs_hide output="false" {
 
 	// userId is injected by the test API's onTaffyRequest from the X-User-Id header.
