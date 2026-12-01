@@ -11,11 +11,12 @@ component extends="testbox.system.BaseSpec" {
 			"/tests/fixtures/di1/model",
 			{ omitDirectoryAliases: arguments.omitDirectoryAliases }
 		);
-		// Beans without a CFC. Discovery must not build them in either mode.
+		// Beans that are not resources. Discovery must not build them in either mode.
 		factory.addBean("startupValue", "not a resource");
 		factory.factoryBean("startupFactory", function() {
 			throw(message="Resource discovery built a factory bean");
 		});
+		factory.declareBean("startupDeclared", "tests.fixtures.di1.UnbuildableBean");
 		return factory;
 	}
 
@@ -49,9 +50,7 @@ component extends="testbox.system.BaseSpec" {
 			// DI/1 lists each discovered bean under its name and a directory alias
 			// ("WidgetCollection" and "WidgetCollectionresource"). Taffy must use one.
 			it("registers each resource once under its directory alias", function() {
-				var factory = newFactory(false);
-				factory.declareBean("startupDeclared", "tests.fixtures.di1.UnbuildableBean");
-				expect(discoveredBeans(factory)).toBe(["widgetcollectionresource", "widgetmemberresource"]);
+				expect(discoveredBeans(newFactory(false))).toBe(["widgetcollectionresource", "widgetmemberresource"]);
 			});
 
 			// With omitDirectoryAliases the bean name is the only entry (issue 276).
