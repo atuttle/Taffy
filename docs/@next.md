@@ -955,7 +955,7 @@ function onTaffyMissingArguments(verb, cfc, requestArguments, mimeExt, headers, 
 }
 ```
 
-Taffy only does this when the CFML engine would refuse the call. With null support enabled, Adobe ColdFusion passes `null` for a missing required argument, so Taffy calls the resource as before. A cached response is served without the check. Taffy doesn't check argument types; a type mismatch is still an exception.
+Taffy only does this when the CFML engine would refuse the call. With null support enabled, Adobe ColdFusion passes `null` for a missing required argument, so Taffy calls the resource as before. Taffy also leaves the call to the engine when the request arguments include numeric or `argumentCollection` keys (the engine binds those itself) and for resources that use `taffy:aopbean`. A cached response is served without the check. Taffy doesn't check argument types; a type mismatch is still an exception.
 
 These requests used to fail with an exception, so they reached `onError` and your `exceptionLogAdapter`. Now they don't. To log them, use this method or check for status 400 in [onTaffyRequestEnd](#ontaffyrequestend).
 

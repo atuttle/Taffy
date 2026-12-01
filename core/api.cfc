@@ -340,6 +340,7 @@ component hint="Your Application.cfc should extend this class" {
 								local.parsed.matchDetails.srcUri,
 								local.missingArguments
 							);
+							m.resourceTime = 0;
 						} else {
 							// returns a representation-object
 							m.beforeResource = getTickCount();
