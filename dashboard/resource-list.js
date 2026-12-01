@@ -44,6 +44,7 @@ function initSortPickers() {
 		var storeKey = picker.dataset.storeKey;
 		var accordion = picker.closest('section').querySelector('#resourcesAccordion');
 		if (!accordion) return;
+		var groupControls = picker.closest('section').querySelector('.group-controls');
 
 		// Snapshot original (match) order
 		var panels = Array.prototype.slice.call(accordion.querySelectorAll('.resource-panel'));
@@ -91,6 +92,7 @@ function initSortPickers() {
 				}
 			});
 			filterResources();
+			if (groupControls) groupControls.hidden = mode !== 'group';
 
 			// Show/hide match order hint
 			var hint = picker.closest('section').querySelector('.match-order-hint');
@@ -99,15 +101,28 @@ function initSortPickers() {
 			}
 		}
 
-		// Restore saved sort
-		var saved = 'name';
+		// A remembered choice takes precedence over the API's configured default.
+		var modes = ['name', 'uri', 'match', 'group'];
+		var defaultView = picker.dataset.defaultView;
+		if (modes.indexOf(defaultView) === -1) defaultView = 'name';
+		var saved = defaultView;
 		try { saved = localStorage.getItem(storeKey) || saved; } catch (e) {}
-		if (['name', 'uri', 'match', 'group'].indexOf(saved) === -1) saved = 'name';
+		if (modes.indexOf(saved) === -1) saved = defaultView;
 		picker.querySelectorAll('.sort-btn').forEach(function(btn) {
 			btn.classList.toggle('active', btn.dataset.sort === saved);
 			btn.setAttribute('aria-pressed', btn.dataset.sort === saved);
 		});
 		sortPanels(saved);
+
+		if (groupControls) {
+			groupControls.querySelectorAll('[data-group-action]').forEach(function(btn) {
+				btn.addEventListener('click', function() {
+					accordion.querySelectorAll('.resource-group').forEach(function(group) {
+						if (group.style.display !== 'none') group.open = btn.dataset.groupAction === 'expand';
+					});
+				});
+			});
+		}
 
 		// Click handlers
 		picker.querySelectorAll('.sort-btn').forEach(function(btn) {

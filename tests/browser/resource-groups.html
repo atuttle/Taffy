@@ -32,6 +32,7 @@
 				frame.contentWindow.addEventListener('error', function(event) { errors.push(event.message); });
 				var accordion = doc.getElementById('resourcesAccordion');
 				var panels = Array.from(accordion.querySelectorAll('.resource-panel'));
+				var controls = doc.querySelector('.group-controls');
 				var matchOrder = panels.slice().sort(function(a, b) { return a.dataset.sortMatch - b.dataset.sortMatch; });
 				function mode(name) { doc.querySelector('[data-sort="' + name + '"]').click(); }
 				function filter(text) {
@@ -43,8 +44,14 @@
 					return panels.filter(function(panel) { return panel.style.display !== 'none'; });
 				}
 				assert(panels.length === 4, view + ': all fixture resources render');
+				assert(doc.querySelector('.sort-btn.active').dataset.sort === 'name' && controls.hidden, view + ': default remains flat name order with group controls hidden');
 				mode('group');
 				var groups = Array.from(accordion.querySelectorAll('.resource-group'));
+				assert(!controls.hidden, view + ': group controls appear in grouped mode');
+				controls.querySelector('[data-group-action="collapse"]').click();
+				assert(groups.every(function(group) { return !group.open; }), view + ': collapse all closes every group');
+				controls.querySelector('[data-group-action="expand"]').click();
+				assert(groups.every(function(group) { return group.open; }), view + ': expand all opens every group');
 				assert(groups.length === 2, view + ': one group per label');
 				var groupLabel = 'Messaging & "Mail"';
 				assert(groups.map(function(group) { return group.firstChild.textContent; }).join(',') === 'echo,' + groupLabel, view + ': groups sorted alphabetically');
@@ -63,6 +70,12 @@
 				filter('/inbox');
 				assert(visiblePanels().length === 1 && messaging.open, view + ': URI search opens matching group');
 				assert(groups.filter(function(group) { return group.style.display !== 'none'; }).length === 1, view + ': empty groups hidden');
+				var hiddenGroup = groups.find(function(group) { return group !== messaging; });
+				hiddenGroup.open = false;
+				controls.querySelector('[data-group-action="collapse"]').click();
+				assert(!messaging.open && content.classList.contains('open') && (!field || field.value === '/inbox?draft=1'), view + ': bulk collapse keeps resource panel and input state');
+				controls.querySelector('[data-group-action="expand"]').click();
+				assert(messaging.open && !hiddenGroup.open, view + ': bulk actions leave filtered-out groups alone');
 				mode('uri');
 				assert(visiblePanels().length === 1 && !accordion.querySelector('.resource-group'), view + ': filter survives flat sorting');
 				mode('group');
@@ -78,6 +91,7 @@
 				assert(visiblePanels().length === 4, view + ': Escape clears filtering');
 				for (var sort of ['name', 'uri', 'match']) {
 					mode(sort);
+					assert(controls.hidden, view + ': group controls hidden in flat ' + sort + ' mode');
 					var actual = Array.from(accordion.children);
 					var expected = sort === 'match' ? matchOrder : panels.slice().sort(function(a, b) {
 						var key = sort === 'name' ? 'sortName' : 'sortUri';
@@ -108,6 +122,24 @@
 				await load(frame, url);
 				assert(frame.contentDocument.querySelector('[data-sort="group"]').getAttribute('aria-pressed') === 'true', view + ': saved Group view restored after reload');
 				assert(frame.contentDocument.querySelectorAll('.resource-group').length === 2, view + ': saved view restores groups');
+
+				for (var defaultView of ['name', 'uri', 'match', 'group']) {
+					localStorage.removeItem(storeKey);
+					await load(frame, url + '&defaultView=' + defaultView);
+					var configuredDoc = frame.contentDocument;
+					assert(configuredDoc.querySelector('.sort-picker').dataset.defaultView === defaultView, view + ': API passes configured ' + defaultView + ' default to the page');
+					assert(configuredDoc.querySelector('.sort-btn.active').dataset.sort === defaultView, view + ': configured ' + defaultView + ' default selected');
+					assert(configuredDoc.querySelector('.group-controls').hidden === (defaultView !== 'group'), view + ': controls follow configured ' + defaultView + ' view');
+				}
+				localStorage.setItem(storeKey, 'uri');
+				await load(frame, url + '&defaultView=group');
+				assert(frame.contentDocument.querySelector('.sort-btn.active').dataset.sort === 'uri', view + ': saved choice overrides configured default');
+				localStorage.setItem(storeKey, 'unknown');
+				await load(frame, url + '&defaultView=group');
+				assert(frame.contentDocument.querySelector('.sort-btn.active').dataset.sort === 'group', view + ': invalid saved choice falls back to configured default');
+				localStorage.removeItem(storeKey);
+				await load(frame, url + '&defaultView=unknown');
+				assert(frame.contentDocument.querySelector('.sort-btn.active').dataset.sort === 'name', view + ': invalid configured default falls back to name');
 			} finally {
 				if (saved === null) localStorage.removeItem(storeKey);
 				else localStorage.setItem(storeKey, saved);

@@ -217,11 +217,15 @@
 			<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-bottom: 1rem;">
 				<h2 style="font-size: 1.25rem; font-weight: 600; margin: 0;">Resources:</h2>
 				<input type="text" id="resourceSearch" placeholder="Filter... (ESC to clear)" autocomplete="off" class="form-input" style="flex: 1; max-width: 400px;" />
-				<div class="sort-picker" data-store-key="taffyDashboardSort">
+				<div class="sort-picker" data-store-key="taffyDashboardSort" data-default-view="<cfoutput>#xmlFormat(structKeyExists(application._taffy.settings, 'defaultResourceView') ? application._taffy.settings.defaultResourceView : 'name')#</cfoutput>">
 					<button type="button" class="sort-btn active" data-sort="name">Name</button>
 					<button type="button" class="sort-btn" data-sort="uri">URI</button>
 					<button type="button" class="sort-btn" data-sort="match">Match Order</button>
 					<button type="button" class="sort-btn" data-sort="group">Group</button>
+				</div>
+				<div class="group-controls" role="group" aria-label="Resource groups" hidden>
+					<button type="button" class="btn btn-secondary" data-group-action="expand">Expand all</button>
+					<button type="button" class="btn btn-secondary" data-group-action="collapse">Collapse all</button>
 				</div>
 			</div>
 

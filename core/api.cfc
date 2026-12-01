@@ -582,6 +582,7 @@ component hint="Your Application.cfc should extend this class" {
 		local.defaultConfig.disableDashboard = false;
 		local.defaultConfig.disabledDashboardRedirect = "";
 		local.defaultConfig.dashboardHeaders = {};
+		local.defaultConfig.defaultResourceView = "name";
 		local.defaultConfig.showDocsWhenDashboardDisabled = false;
 		local.defaultConfig.unhandledPaths = "/flex2gateway";
 		local.defaultConfig.allowCrossDomain = false;

@@ -312,7 +312,7 @@ component extends="taffy.core.resource" taffy_uri="/inbox" taffy_docs_group="Mes
 
 The colon form takes precedence if both forms are present. Blank values fall back to the other form, then to the URI. Resource display names and full URIs stay unchanged; `taffy:docs:name` still controls the name and OpenAPI summary, not the group.
 
-Choose **Group** in the dashboard or docs to show collapsible groups, ordered by group name and then resource name. **Name**, **URI**, and **Match Order** remain flat views. Each page remembers its view in your browser. Filtering matches names, full URIs, and groups; it hides empty groups and temporarily opens matching groups. Clearing the filter restores collapsed groups. Switching views preserves resource inputs and expanded panels. These views never change route matching order.
+Choose **Group** in the dashboard or docs to show collapsible groups, ordered by group name and then resource name. **Expand all** and **Collapse all** appear in this view and control the visible group sections, preserving individual resource panels and their inputs. **Name**, **URI**, and **Match Order** remain flat views. Each page remembers its view in your browser; [defaultResourceView](#defaultResourceView) sets the initial view when there is no saved choice. Filtering matches names, full URIs, and groups; it hides empty groups and temporarily opens matching groups. Clearing the filter restores collapsed groups. Switching views preserves resource inputs and expanded panels. These views never change route matching order.
 
 ##### taffy:uri
 
@@ -481,6 +481,7 @@ variables.framework = {
 	disableDashboard = false,
 	disabledDashboardRedirect = "",
 	dashboardHeaders = {},
+	defaultResourceView = "name",
 	showDocsWhenDashboardDisabled = false,
 	allowGoogleFonts = true,
 	docs = {
@@ -602,6 +603,22 @@ To provide a simulated response, add an additional method to your Resource CFCs 
 **Type:** Structure<br/>
 **Default:** {}<br/>
 **Description:** A structure of custom headers to add to all requests made from the dashboard. These headers will be visible and editable in a textarea, and the value in the textarea will be added to the headers of each request before sending it to the server.
+
+#### defaultResourceView
+
+**Type:** String<br/>
+**Default:** `"name"` in Taffy 4.x; `"group"` in Taffy 5.x<br/>
+**Description:** The initial resource view in both the dashboard and generated docs. Supported values are `"name"`, `"uri"`, `"match"`, and `"group"`. A valid view remembered by the browser takes precedence over this setting. Unsupported setting values fall back to `"name"`.
+
+For example, to start new visitors in grouped mode:
+
+```cfscript
+variables.framework = {
+	defaultResourceView = "group"
+};
+```
+
+Taffy 4.x keeps name order by default. Taffy 5.x will change the default to grouped mode; set this option explicitly if you want a particular view across that upgrade.
 
 #### showDocsWhenDashboardDisabled
 

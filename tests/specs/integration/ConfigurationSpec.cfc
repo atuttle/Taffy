@@ -44,6 +44,10 @@ component extends="testbox.system.BaseSpec" {
 					expect(settings.disabledDashboardRedirect).toBe("");
 				});
 
+				it("should default resource views to name order in Taffy 4.x", function() {
+					expect(settings.defaultResourceView).toBe("name");
+				});
+
 				it("should have showDocsWhenDashboardDisabled default of false", function() {
 					expect(settings.showDocsWhenDashboardDisabled).toBeFalse();
 				});
