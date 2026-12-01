@@ -1,0 +1,25 @@
+name: Test Release Automation
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  release-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # Match the Release Please version bundled in the pinned release action.
+      - run: npm install --prefix "$RUNNER_TEMP/release-tools" --no-save --package-lock=false release-please@17.3.0
+      - run: node --test .github/scripts/release-automation.test.cjs
+        env:
+          NODE_PATH: ${{ runner.temp }}/release-tools/node_modules
