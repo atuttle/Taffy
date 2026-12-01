@@ -178,6 +178,16 @@ textarea.form-input {
 }
 
 /* Resource panels */
+.resource-group {
+	margin-bottom: 1rem;
+}
+.resource-group > summary {
+	padding: 0.5rem 0;
+	font-size: 1.125rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
 .resource-panel {
 	background: white;
 	border: 1px solid #d1d5db;

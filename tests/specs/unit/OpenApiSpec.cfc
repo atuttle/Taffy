@@ -40,6 +40,31 @@ component extends="testbox.system.BaseSpec" {
 
 			});
 
+			describe("resource groups", function() {
+				it("shares tags across paths without replacing display names", function() {
+					var func = {name: "get", parameters: []};
+					var first = gen.buildOperation("get", func,
+						{beanName: "Messages", srcUri: "/v1/messages", tokens: []},
+						{taffy_docs_group: "Messaging", taffy_docs_name: "Sent messages"}, []);
+					var second = gen.buildOperation("get", func,
+						{beanName: "Inbox", srcUri: "/inbox", tokens: []},
+						{"taffy:docs:group": "Messaging", "taffy:docs:name": "Your inbox"}, []);
+					expect(first.tags).toBe(["Messaging"]);
+					expect(second.tags).toBe(first.tags);
+					expect(first.summary).toBe("Sent messages");
+					expect(second.summary).toBe("Your inbox");
+					expect(second.operationId).toBe("Inbox_get");
+				});
+
+				it("uses the URI group rather than the resource display name by default", function() {
+					var op = gen.buildOperation("get", {name: "get", parameters: []},
+						{beanName: "MessageMembers", srcUri: "/messages/{id}", tokens: ["id"]},
+						{taffy_docs_name: "A message"}, []);
+					expect(op.tags).toBe(["messages"]);
+					expect(op.summary).toBe("A message");
+				});
+			});
+
 			describe("cfmlTypeToSchema", function() {
 
 				it("maps numeric to number", function() {

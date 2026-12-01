@@ -202,7 +202,8 @@ The generated document can be dropped into [Swagger UI](https://swagger.io/tools
 | `servers[0].url`                           | Auto-derived from `cgi.http_host` + script path (override via `openapi.servers`)                                       |
 | `paths`                                    | Each resource's `taffy:uri`                                                                                            |
 | `operationId`                              | `{beanName}_{verb}`                                                                                                    |
-| `summary` / `tags`                         | `taffy:docs:name` if set, else the bean name                                                                           |
+| `summary`                                  | `taffy:docs:name` / `taffy_docs_name`, when set                                                                          |
+| `tags`                                     | Resource group: `taffy:docs:group` / `taffy_docs_group`, else the first URI segment                                       |
 | `description`                              | Function `hint`                                                                                                        |
 | `parameters` (path)                        | URI tokens — always emitted, even if the resource doesn't declare them as args                                         |
 | `parameters` (query)                       | Non-token args on `GET`/`DELETE`/`HEAD`/`OPTIONS` methods                                                              |
@@ -291,6 +292,23 @@ This property works exactly like `taffy:dashboard:hide`, except it applies to th
 ##### taffy:docs:name
 
 You can use this property to change the name of a resource as it appears in the generated documentation. By default Taffy will generate a name based on the folder/file structure, but sometimes these names are awkward and you want a human touch.
+
+##### taffy:docs:group
+
+Resources share the same groups in the dashboard, generated docs, and OpenAPI tags. By default the group is the first URI segment: `/messages` and `/messages/{id}` belong to `messages`. The root URI `/` belongs to `/`.
+
+Use `taffy:docs:group` or `taffy_docs_group` to override this. For example, these resources both belong to `Messaging`, despite their different paths:
+
+```cfscript
+component extends="taffy.core.resource" taffy_uri="/v1/messages" taffy_docs_group="Messaging" {
+}
+component extends="taffy.core.resource" taffy_uri="/inbox" taffy_docs_group="Messaging" {
+}
+```
+
+The colon form takes precedence if both forms are present. Blank values fall back to the other form, then to the URI. Resource display names and full URIs stay unchanged; `taffy:docs:name` still controls the name and OpenAPI summary, not the group.
+
+Choose **Group** in the dashboard or docs to show collapsible groups, ordered by group name and then resource name. **Name**, **URI**, and **Match Order** remain flat views. Each page remembers its view in your browser. Filtering matches names, full URIs, and groups; it hides empty groups and temporarily opens matching groups. Clearing the filter restores collapsed groups. Switching views preserves resource inputs and expanded panels. These views never change route matching order.
 
 ##### taffy:uri
 

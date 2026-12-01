@@ -11,7 +11,8 @@ component extends="taffy.core.api" {
 	this.mappings["/resources"] = variables.testApiPath & "resources";
 
 	variables.framework = {
-		disableDashboard: true,
+		disableDashboard: false,
+		allowGoogleFonts: false,
 		disabledDashboardRedirect: "",
 		returnExceptionsAsJson: true
 	};

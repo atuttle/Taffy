@@ -35,6 +35,14 @@ component extends="testbox.system.BaseSpec" {
 				expect(spec.info).toHaveKey("version");
 			});
 
+			it("groups explicit metadata across paths and defaults to URI segments", function() {
+				var spec = deserializeJSON(fetchSpec().fileContent);
+				expect(spec.paths["/echo"].get.tags).toBe(["Messaging"]);
+				expect(spec.paths["/inbox"].get.tags).toBe(["Messaging"]);
+				expect(spec.paths["/echo/{id}"].get.tags).toBe(["echo"]);
+				expect(spec.paths["/inbox"].get.summary).toBe("Your inbox");
+			});
+
 			it("documents /echo/{id} with GET, PUT, DELETE", function() {
 				var spec = deserializeJSON(fetchSpec().fileContent);
 				expect(spec).toHaveKey("paths");

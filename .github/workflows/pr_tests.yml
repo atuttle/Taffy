@@ -71,6 +71,14 @@ jobs:
         run: |
           box testbox run runner="http://localhost:8080/tests/runner.cfm" verbose=true
 
+      - name: Test dashboard and docs in Chrome
+        run: |
+          mkdir -p tests/results
+          google-chrome --headless --no-sandbox --disable-gpu --dump-dom --timeout=30000 --virtual-time-budget=15000 \
+            http://localhost:8080/tests/browser/resource-groups.html \
+            > tests/results/resource-groups.html 2> tests/results/browser.log
+          grep -q 'data-status="passed"' tests/results/resource-groups.html
+
       - name: Stop Server
         if: always()
         run: box server stop
