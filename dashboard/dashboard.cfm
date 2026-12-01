@@ -195,17 +195,17 @@
 								</thead>
 								<tbody>
 									<cfloop array="#local.startupProfile.components#" index="local.component">
-										<tr data-component="#encodeForHTML(local.component.name)#">
+										<tr data-component="#xmlFormat(local.component.name)#">
 											<td>
-												#encodeForHTML(local.component.name)#
+												#xmlFormat(local.component.name)#
 												<cfif local.component.status neq "loaded"><span class="text-muted">(#local.component.status#)</span></cfif>
-												<br/><code>#encodeForHTML(local.component.path)#</code>
+												<br/><code>#xmlFormat(local.component.path)#</code>
 											</td>
 											<td>#local.component.constructMs# ms</td>
 											<td>
 												#local.component.dependenciesMs# ms
 												<cfloop array="#local.component.dependencies#" index="local.dependency">
-													<br/><span class="text-muted">#encodeForHTML(local.dependency.name)#: #local.dependency.ms# ms</span>
+													<br/><span class="text-muted">#xmlFormat(local.dependency.name)#: #local.dependency.ms# ms</span>
 												</cfloop>
 											</td>
 											<td>#local.component.totalMs# ms</td>
