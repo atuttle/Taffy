@@ -24,8 +24,9 @@ for (const view of ['dashboard', 'docs']) {
 			const runnerUri = inbox.locator('.resourceUri');
 
 			await expect(panels).toHaveCount(4);
-			await expect(sortButton('name')).toHaveAttribute('aria-pressed', 'true');
-			await expect(controls).toBeHidden();
+			await expect(page.locator('.sort-picker')).toHaveAttribute('data-default-view', 'group');
+			await expect(sortButton('group')).toHaveAttribute('aria-pressed', 'true');
+			await expect(controls).toBeVisible();
 			const originalPanels = await panels.evaluateAll(elements => elements.map(panel => ({
 				name: panel.dataset.sortName,
 				uri: panel.dataset.sortUri,
@@ -33,7 +34,6 @@ for (const view of ['dashboard', 'docs']) {
 				label: panel.querySelector('.resource-uri').textContent,
 			})));
 
-			await sortButton('group').click();
 			await expect(controls).toBeVisible();
 			await expect(groups.locator('summary')).toHaveText(['echo', groupLabel]);
 			await expect(messaging.locator('.resource-panel')).toHaveCount(2);
@@ -107,7 +107,7 @@ for (const view of ['dashboard', 'docs']) {
 			}
 
 			expect(await page.evaluate(key => localStorage.getItem(key), storeKey)).toBe('group');
-			await page.reload();
+			await page.goto(`${url}&defaultView=name`);
 			await expect(sortButton('group')).toHaveAttribute('aria-pressed', 'true');
 			await expect(groups).toHaveCount(2);
 			expect(errors).toEqual([]);
@@ -125,7 +125,7 @@ for (const view of ['dashboard', 'docs']) {
 		test('prefers a saved view and falls back for an invalid saved view', async ({ page }) => {
 			await page.goto(url);
 			await page.locator('[data-sort="uri"]').click();
-			await page.goto(`${url}&defaultView=group`);
+			await page.goto(url);
 			await expect(page.locator('.sort-btn.active')).toHaveAttribute('data-sort', 'uri');
 
 			await page.evaluate(key => localStorage.setItem(key, 'unknown'), storeKey);
@@ -134,12 +134,13 @@ for (const view of ['dashboard', 'docs']) {
 		});
 
 		for (const invalid of ['unknown', 'structured']) {
-			test(`falls back to name for the ${invalid} configured view`, async ({ page }) => {
+			const fallback = invalid === 'structured' ? 'group' : 'name';
+			test(`falls back to ${fallback} for the ${invalid} configured view`, async ({ page }) => {
 				await page.goto(`${url}&defaultView=${invalid}`);
 				if (invalid === 'structured') {
-					await expect(page.locator('.sort-picker')).toHaveAttribute('data-default-view', 'name');
+					await expect(page.locator('.sort-picker')).toHaveAttribute('data-default-view', 'group');
 				}
-				await expect(page.locator('.sort-btn.active')).toHaveAttribute('data-sort', 'name');
+				await expect(page.locator('.sort-btn.active')).toHaveAttribute('data-sort', fallback);
 			});
 		}
 	});
