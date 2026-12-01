@@ -11,7 +11,7 @@ component extends="testbox.system.BaseSpec" {
 			"/tests/fixtures/di1/model",
 			{ omitDirectoryAliases: arguments.omitDirectoryAliases }
 		);
-		// Beans that are not resources. Discovery must not build them in either mode.
+		// Beans that cannot become endpoints. Discovery must not build them in either mode.
 		factory.addBean("startupValue", "not a resource");
 		factory.factoryBean("startupFactory", function() {
 			throw(message="Resource discovery built a factory bean");
@@ -43,9 +43,10 @@ component extends="testbox.system.BaseSpec" {
 		// Taffy keeps a DI/1 bean when isInstanceOf(bean, "taffy.core.resource") is true. Adobe CF
 		// names components by their webroot path, so when the Taffy repo itself is the webroot
 		// (as in CI) it calls the base "core.resource" and that check fails before discovery starts.
-		var resourceNameResolves = getComponentMetadata("taffy.core.resource").name == "taffy.core.resource";
+		var adobeRenamesTaffy = !structKeyExists(server, "lucee")
+			&& getComponentMetadata("taffy.core.resource").name != "taffy.core.resource";
 
-		describe(title="DI/1 resource discovery", skip=!resourceNameResolves, body=function() {
+		describe(title="DI/1 resource discovery", skip=adobeRenamesTaffy, body=function() {
 
 			// DI/1 lists each discovered bean under its name and a directory alias
 			// ("WidgetCollection" and "WidgetCollectionresource"). Taffy must use one.

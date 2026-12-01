@@ -1230,8 +1230,8 @@ component hint="Your Application.cfc should extend this class" {
 			local.beanInfo = arguments.bf.getBeanInfo().beanInfo;
 			// DI/1 lists a bean under its name and under any aliases, which share the bean's info.
 			// Taffy keeps the aliases ("userResource") so each resource registers once (#102).
-			// With omitDirectoryAliases there are no directory aliases, so also keep resource CFCs
-			// that no alias covers (#276). Other beans stay unbuilt, as before.
+			// With omitDirectoryAliases there are no directory aliases, so also keep CFCs that
+			// declare a Taffy URI and that no alias covers (#276). Other beans stay unbuilt.
 			local.config = structKeyExists(arguments.bf, "getConfig") ? arguments.bf.getConfig() : {};
 			local.useBeanNames = structKeyExists(local.config, "omitDirectoryAliases") && local.config.omitDirectoryAliases;
 			local.aliasedBeans = {};
@@ -1253,7 +1253,7 @@ component hint="Your Application.cfc should extend this class" {
 							local.useBeanNames
 							&& structKeyExists(local.beanInfo[local.beanName], "cfc")
 							&& !structKeyExists(local.aliasedBeans, local.beanName)
-							&& extendsTaffyResource(local.beanInfo[local.beanName].cfc)
+							&& declaresTaffyURI(local.beanInfo[local.beanName].cfc)
 						)
 					)
 					&& isInstanceOf(arguments.bf.getBean(local.beanName), "taffy.core.resource")
@@ -1266,19 +1266,11 @@ component hint="Your Application.cfc should extend this class" {
 		return "";
 	}
 
-	// Reads the inheritance chain from metadata, so beans that are not resources are never built.
-	private boolean function extendsTaffyResource(required string cfcPath) output="false" {
+	// Only CFCs with a URI become endpoints (see cacheBeanMetaData), so checking metadata first
+	// avoids building other beans. Lucee runs the CFC body to read it, as DI/1 discovery already does.
+	private boolean function declaresTaffyURI(required string cfcPath) output="false" {
 		var meta = getComponentMetadata(arguments.cfcPath);
-		while (isStruct(meta) && structKeyExists(meta, "name")) {
-			if (meta.name == "taffy.core.resource") {
-				return true;
-			}
-			if (!structKeyExists(meta, "extends")) {
-				break;
-			}
-			meta = meta.extends;
-		}
-		return false;
+		return structKeyExists(meta, "taffy_uri") || structKeyExists(meta, "taffy:uri");
 	}
 
 	private string function getBeanListFromColdSpring(required bf) output="false" {
