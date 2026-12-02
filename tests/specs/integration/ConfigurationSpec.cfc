@@ -93,6 +93,10 @@ component extends="testbox.system.BaseSpec" {
 					expect(structIsEmpty(settings.globalHeaders)).toBeTrue();
 				});
 
+				it("should default robotsTag to noindex", function() {
+					expect(settings.robotsTag).toBe("noindex");
+				});
+
 				it("should have exceptionLogAdapter default of LogToDevNull", function() {
 					expect(settings.exceptionLogAdapter).toBe("taffy.bonus.LogToDevNull");
 				});

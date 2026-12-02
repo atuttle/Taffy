@@ -212,6 +212,17 @@ component hint="Your Application.cfc should extend this class" {
 			handleDashboardRequest();
 		}
 
+		// API responses default to noindex; documentation is handled above.
+		if (len(application._taffy.settings.robotsTag)) {
+			cfheader(name="X-Robots-Tag", value=application._taffy.settings.robotsTag);
+		}
+		local.globalHeaders = getGlobalHeaders();
+		for (local.headerName in local.globalHeaders) {
+			if (compareNoCase(local.headerName, "X-Robots-Tag") == 0) {
+				addHeaders({"X-Robots-Tag": local.globalHeaders[local.headerName]});
+			}
+		}
+
 		// get request details
 		m.beforeParse = getTickCount();
 		local.parsed = parseRequest();
@@ -629,6 +640,7 @@ component hint="Your Application.cfc should extend this class" {
 		local.defaultConfig.exposeTaffyHeaders = true;
 		local.defaultConfig.profileStartup = false;
 		local.defaultConfig.globalHeaders = {};
+		local.defaultConfig.robotsTag = "noindex";
 		local.defaultConfig.mimeTypes = {};
 		local.defaultConfig.returnExceptionsAsJson = false;
 		local.defaultConfig.exceptionLogAdapter = "taffy.bonus.LogToDevNull";
@@ -1732,7 +1744,12 @@ component hint="Your Application.cfc should extend this class" {
 		var h = "";
 		if (!structIsEmpty(arguments.headers)) {
 			for (h in arguments.headers) {
-				cfheader(name=h, value=arguments.headers[h]);
+				if (compareNoCase(h, "X-Robots-Tag") == 0) {
+					// cfheader can append values; noindex must be replaced when opting in.
+					getPageContext().getResponse().setHeader("X-Robots-Tag", arguments.headers[h]);
+				} else {
+					cfheader(name=h, value=arguments.headers[h]);
+				}
 			}
 		}
 	}

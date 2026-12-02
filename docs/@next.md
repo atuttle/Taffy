@@ -12,6 +12,16 @@ The REST Web Service framework for ColdFusion and Lucee
 
 Support for Adobe ColdFusion (ACF) 2016 and 2018 is **deprecated**. Both remain supported in Taffy 4.x, but support will be removed in **Taffy v5.0.0**. Upgrade to **ACF 2021 or later** before upgrading to Taffy v5.0.0.
 
+## Migrating to Taffy 5
+
+API responses now send `X-Robots-Tag: noindex` by default, including routing and resource errors. Existing APIs that intentionally expose indexable content must opt out when upgrading:
+
+```cfscript
+variables.framework.robotsTag = "";
+```
+
+This omits Taffy's default header. Any `X-Robots-Tag` configured in `globalHeaders` still applies. Use `withHeaders({"X-Robots-Tag": "all"})` to allow indexing for an individual response. The dashboard, generated public docs, and OpenAPI endpoints do not receive the API robots policy. This is a request to cooperating crawlers, not access control.
+
 ## Quickstart: Your First API
 
 **Application.cfc:**
@@ -524,6 +534,7 @@ variables.framework = {
 	exposeTaffyHeaders = true,
 	profileStartup = false,
 	globalHeaders = structNew(),
+	robotsTag = "noindex",
 	debugKey = "debug",
 
 	useEtags = false,
@@ -794,6 +805,23 @@ Taffy only times what its own factory builds. If you use a [beanFactory](#beanfa
 **Description:** A structure where each key is the name of a header you want to return, such as "X-MY-HEADER" and the structure value is the header value.
 
 Global headers are static. You set them on application initialization and they do not change. If you need dynamic headers, you can add them to each response at runtime using withHeaders().
+
+#### robotsTag
+
+**Available in:** Taffy 5.0+<br/>
+**Type:** String<br/>
+**Default:** `"noindex"`<br/>
+**Description:** The `X-Robots-Tag` value sent on API responses, including routing and resource errors. Set it to `""` to omit the default header, or supply another directive string. Taffy does not add `nofollow` or `noimageindex` by default.
+
+Precedence, from lowest to highest: `robotsTag`, `globalHeaders["X-Robots-Tag"]`, and a response's `withHeaders({"X-Robots-Tag": "..."})`. Header names are case-insensitive. For example, to keep most responses out of search results but allow one response to be indexed:
+
+```cfscript
+return rep(publicData).withHeaders({"X-Robots-Tag": "all"});
+```
+
+An `X-Robots-Tag` override in `globalHeaders` also applies to routing errors; other global headers keep their existing behavior. The `all` directive means no indexing restrictions; see [supported directives](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag#directives).
+
+This setting and `globalHeaders` apply to API responses, not the dashboard, generated docs, or `?openapi` / `?swagger` responses. Configure headers for those pages separately in your application or web server. `dashboardHeaders` controls requests sent by the dashboard, not the headers of the documentation page itself.
 
 #### debugKey
 

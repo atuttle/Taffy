@@ -39,7 +39,12 @@ component output="false" hint="a helper class to decode input data" {
 		var h = '';
 		if (!structIsEmpty(arguments.headers)) {
 			for (h in arguments.headers) {
-				cfheader(name=h, value=arguments.headers[h]);
+				if (compareNoCase(h, "X-Robots-Tag") == 0) {
+					// Replace the API default; cfheader can append conflicting directives.
+					getPageContext().getResponse().setHeader("X-Robots-Tag", arguments.headers[h]);
+				} else {
+					cfheader(name=h, value=arguments.headers[h]);
+				}
 			}
 		}
 	}

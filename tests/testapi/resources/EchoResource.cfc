@@ -1,6 +1,15 @@
 component extends="taffy.core.resource" taffy:uri="/echo" taffy_docs_group='Messaging & "Mail"' taffy_docs_name="Echo collection" output="false" {
 
-	function get() output="false" {
+	function get(string robotsScenario = "") output="false" {
+		if (arguments.robotsScenario == "error") {
+			throw(type="RobotsTest", message="Robots policy exception fixture");
+		}
+		if (arguments.robotsScenario == "noContent") {
+			return noContent();
+		}
+		if (arguments.robotsScenario == "override") {
+			return rep({ method: "GET", message: "echo" }).withHeaders({"x-robots-tag": "all"});
+		}
 		return rep({ method: "GET", message: "echo" });
 	}
 
