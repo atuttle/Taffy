@@ -121,7 +121,7 @@
 												<div class="doc-accordion-content" id="#local.resourceHTTPID#_#local.func.name#_inputs">
 													<cfloop array="#local.visibleParams#" index="local.param">
 														<div class="param-item">
-															<cfif not structKeyExists(local.param, 'required') or not local.param.required>
+															<cfif not local.resourceMetadata.isRequiredParam(local.param, local.currentResource.tokens)>
 																<span class="param-badge param-optional">optional</span>
 															<cfelse>
 																<span class="param-badge param-required">required</span>

@@ -61,4 +61,15 @@ component output="false" {
 		return result;
 	}
 
+	// Taffy always passes a URI's token values, so arguments named after a token are required for that URI.
+	public boolean function isRequiredParam(required struct param, required array tokens) {
+		for (var token in arguments.tokens) {
+			// compareNoCase, not arrayFindNoCase: CFML equality treats "yes" and "true" as the same value
+			if (compareNoCase(token, arguments.param.name) == 0) {
+				return true;
+			}
+		}
+		return structKeyExists(arguments.param, "required") && arguments.param.required;
+	}
+
 }
