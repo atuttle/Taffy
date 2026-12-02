@@ -231,16 +231,18 @@ component hint="Your Application.cfc should extend this class" {
 		m.parseTime = m.afterParse - m.beforeParse;
 
 		// CORS headers (so that CORS can pass even if the resource throws an exception)
+		local.corsEnabled = application._taffy.settings.allowCrossDomain == true
+			|| (!isBoolean(application._taffy.settings.allowCrossDomain) && len(application._taffy.settings.allowCrossDomain) > 0);
 		local.allowVerbs = uCase(structKeyList(_taffyRequest.matchDetails.methods));
 		if (
-			(application._taffy.settings.allowCrossDomain == true || len(application._taffy.settings.allowCrossDomain) > 0)
+			local.corsEnabled
 			&& listFindNoCase("PUT,PATCH,DELETE,OPTIONS", _taffyRequest.verb)
 			&& !listFind(local.allowVerbs, "OPTIONS")
 		) {
 			local.allowVerbs = listAppend(local.allowVerbs, "OPTIONS");
 		}
 
-		if (structKeyExists(_taffyRequest.headers, "origin") && (application._taffy.settings.allowCrossDomain == true || len(application._taffy.settings.allowCrossDomain) > 0)) {
+		if (structKeyExists(_taffyRequest.headers, "origin") && local.corsEnabled) {
 			if (application._taffy.settings.allowCrossDomain == true) {
 				cfheader(name="Access-Control-Allow-Origin", value="*");
 			} else {
