@@ -1,5 +1,30 @@
 # Changelog
 
+## [5.0.0](https://github.com/atuttle/Taffy/compare/v4.1.0...v5.0.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **dashboard:** The dashboard and generated docs now default to grouped mode when no browser view is saved. Set defaultResourceView to name to retain the Taffy 4.x initial view.
+* **cors:** allowCrossDomain=false now disables automatic resource CORS headers and OPTIONS responses. Enable true or an allowed-host list, or provide application OPTIONS and headers, if relying on the previous behavior.
+* default API responses to noindex ([#475](https://github.com/atuttle/Taffy/issues/475))
+
+### Features
+
+* **dashboard:** default to collapsed resource groups ([#482](https://github.com/atuttle/Taffy/issues/482)) ([434ed77](https://github.com/atuttle/Taffy/commit/434ed77463ba9299fa85bec513e545599abb97a9))
+* default API responses to noindex ([#475](https://github.com/atuttle/Taffy/issues/475)) ([ec35d83](https://github.com/atuttle/Taffy/commit/ec35d83a041c222fba02a53cf598fccb85a289bf))
+* expose taffy: metadata, including your own keys, to resources and hooks ([#490](https://github.com/atuttle/Taffy/issues/490)) ([ff7d680](https://github.com/atuttle/Taffy/commit/ff7d68054783a01db99a2e821e00e8ff2ba524e2))
+* show which resources make cold starts slow ([#488](https://github.com/atuttle/Taffy/issues/488)) ([c5fd925](https://github.com/atuttle/Taffy/commit/c5fd9255553754a0c0fbb437543c094c6efe9401))
+
+
+### Bug Fixes
+
+* **ci:** handle releases without a new pull request ([#483](https://github.com/atuttle/Taffy/issues/483)) ([d5dad6a](https://github.com/atuttle/Taffy/commit/d5dad6af8f29a7eb7ae854eae7e0b9b2e8ef9205))
+* **cors:** respect disabled automatic CORS ([#476](https://github.com/atuttle/Taffy/issues/476)) ([99ccf4a](https://github.com/atuttle/Taffy/commit/99ccf4a391a551bae4f2a8ec1e988e4f3b315b6a))
+* **dashboard:** label URI token arguments as required in docs ([#486](https://github.com/atuttle/Taffy/issues/486)) ([0444d84](https://github.com/atuttle/Taffy/commit/0444d84aeff21713c6ade23a76023ba90e2dcbad))
+* **docs:** open the right panel for route aliases ([#491](https://github.com/atuttle/Taffy/issues/491)) ([a40d177](https://github.com/atuttle/Taffy/commit/a40d177f45de4589ff648bbd2a4ecfaecca52a0b))
+* pass empty URI tokens instead of throwing or shifting later tokens ([#487](https://github.com/atuttle/Taffy/issues/487)) ([f93e542](https://github.com/atuttle/Taffy/commit/f93e5426bc80d201186a815b02ad88bbad6d6e88))
+
 ## [4.1.0](https://github.com/atuttle/Taffy/compare/v4.0.1...v4.1.0) (2026-12-01)
 
 
