@@ -36,6 +36,7 @@ component extends="testbox.system.BaseSpec" {
 					expect(arrayFindNoCase(paramNames, "headers")).toBeGT(0);
 					expect(arrayFindNoCase(paramNames, "methodMetadata")).toBeGT(0);
 					expect(arrayFindNoCase(paramNames, "matchedURI")).toBeGT(0);
+					expect(arrayFindNoCase(paramNames, "taffyMetadata")).toBeGT(0);
 				});
 
 				it("should return true by default", function() {

@@ -64,7 +64,13 @@ component extends="taffy.core.api" {
 	}
 
 	// Simulates auth middleware that injects the caller's identity as a resource argument.
-	function onTaffyRequest(verb, cfc, requestArguments, mimeExt, headers, methodMetadata, matchedURI) {
+	function onTaffyRequest(verb, cfc, requestArguments, mimeExt, headers, methodMetadata, matchedURI, taffyMetadata) {
+		if (structKeyExists(arguments.headers, "X-Echo-Taffy-Metadata")) {
+			var hookMetadata = duplicate(arguments.taffyMetadata);
+			// changing the argument must not leak into later requests
+			arguments.taffyMetadata["taffy:ext:role"] = "changed by hook";
+			return rep({ hook: hookMetadata, api: getTaffyMetadata(arguments.cfc) });
+		}
 		if (structKeyExists(arguments.headers, "X-User-Id")) {
 			arguments.requestArguments.userId = arguments.headers["X-User-Id"];
 		}

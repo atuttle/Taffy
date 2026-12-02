@@ -134,4 +134,34 @@ component hint="base class for taffy REST components" {
 		request.debugData = arguments.data;
 	}
 
+	/**
+	 * The taffy:/taffy_ keys declared on this resource, named in colon form (taffy_ext_role becomes taffy:ext:role).
+	 * Without a method: the component's keys, including keys inherited from parent components.
+	 * With a method name: the component's keys overridden by that method's keys; only the method's keys when merged is false.
+	 * Returns a copy, so changing it doesn't affect later calls.
+	 */
+	public struct function getTaffyMetadata(string method = "", boolean merged = true) output="false" {
+		if (!structKeyExists(variables, "_taffyMetadata")) {
+			variables._taffyMetadataReader = createObject("component", "taffy.core.resourceMetadata");
+			variables._taffyMetadata = variables._taffyMetadataReader.getTaffyMetadata(getMetaData(this));
+		}
+		if (!len(arguments.method)) {
+			return duplicate(variables._taffyMetadata.metadata);
+		}
+		if (!arguments.merged) {
+			return structKeyExists(variables._taffyMetadata.methods, arguments.method) ? duplicate(variables._taffyMetadata.methods[arguments.method]) : {};
+		}
+		return variables._taffyMetadataReader.mergeTaffyMetadata(variables._taffyMetadata, arguments.method);
+	}
+
+	/**
+	 * One key from getTaffyMetadata(method), or defaultValue when neither the method nor the component sets it.
+	 * The key may use either form: taffy:ext:role or taffy_ext_role.
+	 */
+	public any function getTaffyMetadataValue(required string method, required string key, any defaultValue = "") output="false" {
+		var metadata = getTaffyMetadata(arguments.method);
+		var normalizedKey = variables._taffyMetadataReader.normalizeTaffyKey(arguments.key);
+		return structKeyExists(metadata, normalizedKey) ? metadata[normalizedKey] : arguments.defaultValue;
+	}
+
 }

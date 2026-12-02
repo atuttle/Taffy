@@ -9,8 +9,9 @@ component hint="Your Application.cfc should extend this class" {
 	 * onTaffyRequest gives you the opportunity to inspect the request before it is sent to the service.
 	 * If you override this function, you MUST either return TRUE or a representation object
 	 * (eg either taffy.core.nativeJsonSerializer or your default representation class)
+	 * taffyMetadata holds the resource's taffy:/taffy_ keys, with the requested method's keys overriding the component's.
 	 */
-	function onTaffyRequest(verb, cfc, requestArguments, mimeExt, headers, methodMetadata, matchedURI) output="false" {
+	function onTaffyRequest(verb, cfc, requestArguments, mimeExt, headers, methodMetadata, matchedURI, taffyMetadata) output="false" {
 		return true;
 	}
 
@@ -292,7 +293,8 @@ component hint="Your Application.cfc should extend this class" {
 			_taffyRequest.returnMimeExt,
 			_taffyRequest.headers,
 			_taffyRequest.methodMetadata,
-			local.parsed.matchDetails.srcUri
+			local.parsed.matchDetails.srcUri,
+			_taffyRequest.taffyMetadata
 		);
 		m.afterOnTaffyRequest = getTickCount();
 		m.otrTime = m.afterOnTaffyRequest - m.beforeOnTaffyRequest;
@@ -790,7 +792,8 @@ component hint="Your Application.cfc should extend this class" {
 			throwError(404, "Not Found");
 		}
 
-		// get the cfc name and token array for the matching regex
+		// get the cfc name and token array for the matching regex;
+		// later lookups use this one copy, so a reload mid-request can't mix two caches
 		requestObj.matchDetails = application._taffy.endpoints[requestObj.matchingRegex];
 
 		// which verb is requested?
@@ -801,8 +804,8 @@ component hint="Your Application.cfc should extend this class" {
 			requestObj.verb = httpMethodOverride;
 		}
 
-		if (structKeyExists(application._taffy.endpoints[requestObj.matchingRegex].methods, requestObj.verb)) {
-			requestObj.method = application._taffy.endpoints[requestObj.matchingRegex].methods[requestObj.verb];
+		if (structKeyExists(requestObj.matchDetails.methods, requestObj.verb)) {
+			requestObj.method = requestObj.matchDetails.methods[requestObj.verb];
 		} else {
 			requestObj.method = "";
 		}
@@ -894,10 +897,19 @@ component hint="Your Application.cfc should extend this class" {
 
 		// get the method metadata (if any) for onTaffyRequest
 		if (requestObj.method != "") {
-			requestObj.methodMetadata = application._taffy.endpoints[requestObj.matchingRegex].metadata[requestObj.method];
+			requestObj.methodMetadata = requestObj.matchDetails.metadata[requestObj.method];
 		} else {
 			// method will be "" when un-implemented method is requested (e.g. OPTIONS)
 			requestObj.methodMetadata = {};
+		}
+		// copies, so onTaffyRequest can't change what other requests see;
+		// endpoints cached before an in-place upgrade have no taffyMetadata until the next reload
+		requestObj.taffyMetadata = {};
+		if (structKeyExists(requestObj.matchDetails, "taffyMetadata")) {
+			requestObj.taffyMetadata = duplicate(requestObj.matchDetails.taffyMetadata.metadata);
+			if (structKeyExists(requestObj.matchDetails.taffyMetadata.methods, requestObj.method)) {
+				structAppend(requestObj.taffyMetadata, duplicate(requestObj.matchDetails.taffyMetadata.methods[requestObj.method]), true);
+			}
 		}
 
 		return requestObj;
@@ -1378,6 +1390,7 @@ component hint="Your Application.cfc should extend this class" {
 	private function cacheBeanMetaData(required factory, required string beanList, required any taffyRef) output="false" {
 		var local = {};
 		local.endpoints = {};
+		local.resourceMetadata = createObject("component", "taffy.core.resourceMetadata");
 		for (local.beanName in listToArray(arguments.beanList)) {
 			// get the cfc metadata that defines the uri for that cfc
 			local.cfcMetadata = getMetaData(arguments.factory.getBean(local.beanName));
@@ -1400,6 +1413,7 @@ component hint="Your Application.cfc should extend this class" {
 
 			// if it doesn't have any uris, then it's not a resource
 			if (arrayLen(local.uris)) {
+				local.taffyMetadata = local.resourceMetadata.getTaffyMetadata(local.cfcMetadata);
 				for (local.uri in local.uris) {
 					try {
 						local.uri = trim(local.uri);
@@ -1414,7 +1428,7 @@ component hint="Your Application.cfc should extend this class" {
 
 						throwExceptionIfURIDoesntBeginWithForwardSlash(local.uri, local.beanName);
 
-						local.endpoints[local.metaInfo.uriRegex] = { beanName = local.cachedBeanName, tokens = local.metaInfo.tokens, groupCount = local.metaInfo.groupCount, methods = {}, srcURI = local.uri, requiredArguments = {} };
+						local.endpoints[local.metaInfo.uriRegex] = { beanName = local.cachedBeanName, tokens = local.metaInfo.tokens, groupCount = local.metaInfo.groupCount, methods = {}, srcURI = local.uri, requiredArguments = {}, taffyMetadata = local.taffyMetadata };
 						if (structKeyExists(local.cfcMetadata, "functions")) {
 							for (local.f in local.cfcMetadata.functions) {
 								if (local.f.name == "get" || local.f.name == "post" || local.f.name == "put" || local.f.name == "patch" || local.f.name == "delete" || local.f.name == "head" || local.f.name == "options") {
@@ -1769,6 +1783,23 @@ component hint="Your Application.cfc should extend this class" {
 		} catch (any e) {
 		}
 		return local.credentials;
+	}
+
+	public struct function getTaffyMetadata(required string beanName) output="false" hint="A copy of the taffy:/taffy_ keys cached at startup for the resource onTaffyRequest names as cfc: { metadata: component keys, methods: { methodName: method keys } }" {
+		// read once: a reload swaps in a new struct
+		var endpoints = application._taffy.endpoints;
+		for (var regex in endpoints) {
+			var endpoint = endpoints[regex];
+			if (!compareNoCase(endpoint.beanName, arguments.beanName)) {
+				// endpoints cached before an in-place upgrade have no taffyMetadata until the next reload
+				return structKeyExists(endpoint, "taffyMetadata") ? duplicate(endpoint.taffyMetadata) : { "metadata": {}, "methods": {} };
+			}
+		}
+		throw(
+			message="No resource is registered as `#arguments.beanName#`",
+			detail="Pass the resource's bean name, the cfc argument of onTaffyRequest.",
+			errorcode="taffy.resources.UnknownResource"
+		);
 	}
 
 	function getHostname() {
