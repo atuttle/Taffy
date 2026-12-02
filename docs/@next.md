@@ -522,6 +522,7 @@ variables.framework = {
 	unhandledPaths = "/flex2gateway",
 	allowCrossDomain = false,
 	exposeTaffyHeaders = true,
+	profileStartup = false,
 	globalHeaders = structNew(),
 	debugKey = "debug",
 
@@ -755,6 +756,35 @@ variables.framework.allowCrossDomain =
 - `X-TIME-IN-ONTAFFYREQUESTEND` — The time spent in the `onTaffyRequestEnd` method.
 
 Setting this to `false` will prevent these response headers from being written to the HTTP stream.
+
+#### profileStartup
+
+**Available in:** Taffy 4.2+<br/>
+**Type:** Boolean<br/>
+**Default:** false<br/>
+**Description:** Times each component Taffy's bean factory builds at startup, to help you find what makes a cold start slow. For every CFC in your resources folder, Taffy records how long it took to create (`constructMs`) and to inject its dependencies (`dependenciesMs`), with the time for each setter or property it injected. Build time includes any time the engine spends compiling or loading the CFC. That cost is usually highest on the first start after a restart or code change, and the first CFC built also pays for shared base classes such as `taffy.core.resource`. A CFC that fails to load is listed as `skipped`, with the time spent before it failed; the dashboard alert shows its error. A serializer CFC in your resources folder is listed as `transient`: Taffy builds a new one each time it needs one, and the profile times only the first build.
+
+Click **Startup Profile** on the dashboard to see the list, slowest first, along with the total startup time. The profile is rebuilt on every application start and reload, so it only ever describes the latest one. It adds no response headers or endpoints, and the dashboard is its only page, so `disableDashboard` hides it too.
+
+Where the dashboard is off, such as in production, read `application._taffy.status.startupProfile` and log it yourself:
+
+```cfscript
+variables.framework = {
+	profileStartup = true
+};
+
+function onApplicationStart() {
+	super.onApplicationStart();
+	if (structKeyExists(application._taffy.status, "startupProfile")) {
+		for (var component in application._taffy.status.startupProfile.components) {
+			writeLog(file="taffy-startup", text="#component.name#: #component.totalMs# ms");
+		}
+	}
+	return true;
+}
+```
+
+Taffy only times what its own factory builds. If you use a [beanFactory](#beanfactory), the time Taffy spends getting a dependency from it counts toward that dependency, including any work your bean factory does to build it then. Resources and beans your bean factory builds on its own aren't timed, and an API with no resources folder has an empty profile. Times are whole milliseconds, so fast components show `0`.
 
 #### globalHeaders
 

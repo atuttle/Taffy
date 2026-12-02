@@ -76,17 +76,23 @@ component output="false" {
 		if (!directoryExists(arguments.beanPath)) {
 			return;
 		}
+		// the caller turns on startup timing by adding status.startupProfile (see profileStartup)
+		local.profile = structKeyExists(arguments.taffyRef, "status") && structKeyExists(arguments.taffyRef.status, "startupProfile");
+		local.profiled = {};
 		// get list of beans to load
 		local.beanQuery = directoryList(arguments.beanPath, true, "query", "*.cfc");
 		for (var row in local.beanQuery) {
 			local.beanName = filePathToBeanName(row.directory, row.name, arguments.resourcesBasePath);
 			local.beanPath = filePathToBeanPath(row.directory, row.name, arguments.resourcesPath, arguments.resourcesBasePath);
+			local.started = getTickCount();
 			try {
 				local.objBean = createObject("component", local.beanPath);
 				if (isSerializerInstance(local.objBean)) {
 					this.transients[local.beanName] = local.beanPath;
+					local.status = "transient";
 				} else {
 					this.beans[local.beanName] = local.objBean;
+					local.status = "loaded";
 				}
 			} catch (any e) {
 				// skip cfc's with errors, but save info about them for display in the dashboard
@@ -94,13 +100,37 @@ component output="false" {
 				local.err.resource = local.beanName;
 				local.err.exception = e;
 				arrayAppend(arguments.taffyRef.status.skippedResources, local.err);
+				local.status = "skipped";
+			}
+			if (local.profile) {
+				local.elapsed = getTickCount() - local.started;
+				local.entry = {
+					name: local.beanName,
+					path: local.beanPath,
+					status: local.status,
+					constructMs: local.elapsed,
+					dependenciesMs: 0,
+					totalMs: local.elapsed,
+					dependencies: []
+				};
+				arrayAppend(arguments.taffyRef.status.startupProfile.components, local.entry);
+				// only cached beans get dependencies, so only their rows take dependency time
+				if (local.status == "loaded") {
+					local.profiled[local.beanName] = local.entry;
+				}
 			}
 		}
 		// resolve dependencies
 		for (local.b in this.beans) {
 			local.bean = this.beans[local.b];
 			local.beanMeta = getMetadata(local.bean);
-			_recurse_ResolveDependencies(local.bean, local.beanMeta);
+			local.entry = structKeyExists(local.profiled, local.b) ? local.profiled[local.b] : "";
+			local.started = getTickCount();
+			_recurse_ResolveDependencies(local.bean, local.beanMeta, local.entry);
+			if (isStruct(local.entry)) {
+				local.entry.dependenciesMs = getTickCount() - local.started;
+				local.entry.totalMs = local.entry.constructMs + local.entry.dependenciesMs;
+			}
 		}
 	}
 
@@ -147,7 +177,8 @@ component output="false" {
 			);
 	}
 
-	private function _recurse_ResolveDependencies(required bean, required struct metaData) {
+	// profileEntry is a startup profile entry to record each injection's time in, or "" to skip timing
+	private function _recurse_ResolveDependencies(required bean, required struct metaData, profileEntry = "") {
 		var local = {};
 		if (structKeyExists(arguments.metaData, "functions") and isArray(arguments.metaData.functions)) {
 			for (local.f = 1; local.f <= arrayLen(arguments.metaData.functions); local.f++) {
@@ -155,7 +186,9 @@ component output="false" {
 				if (len(local.fname) gt 3) {
 					local.propName = right(local.fname, len(local.fname)-3);
 					if (left(local.fname, 3) eq "set" and beanExists(local.propName, true, true)) {
+						local.started = getTickCount();
 						invoke(arguments.bean, local.fname, [getBean(local.propName)]);
+						recordDependency(arguments.profileEntry, local.propName, local.started);
 					}
 				}
 			}
@@ -164,12 +197,20 @@ component output="false" {
 			for (local.p = 1; local.p <= arrayLen(arguments.metaData.properties); local.p++) {
 				local.propName = arguments.metaData.properties[local.p].name;
 				if (beanExists(local.propName, true, true)) {
+					local.started = getTickCount();
 					arguments.bean[local.propName] = getBean(local.propName);
+					recordDependency(arguments.profileEntry, local.propName, local.started);
 				}
 			}
 		}
 		if (structKeyExists(arguments.metaData, "extends") and isStruct(arguments.metaData.extends)) {
-			_recurse_ResolveDependencies(arguments.bean, arguments.metaData.extends);
+			_recurse_ResolveDependencies(arguments.bean, arguments.metaData.extends, arguments.profileEntry);
+		}
+	}
+
+	private void function recordDependency(required profileEntry, required string name, required numeric started) {
+		if (isStruct(arguments.profileEntry)) {
+			arrayAppend(arguments.profileEntry.dependencies, { name: arguments.name, ms: getTickCount() - arguments.started });
 		}
 	}
 
