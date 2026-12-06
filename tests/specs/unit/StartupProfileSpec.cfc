@@ -88,6 +88,26 @@ component extends="testbox.system.BaseSpec" {
 				expect(arrayLen(second.components)).toBe(4);
 			});
 
+			it("catalogs endpoint metadata without createObject so a deferred thrower cannot break the dashboard", function() {
+				new tests.fixtures.StartupProfileApi({ profileStartup: true }).onApplicationStart();
+				var factory = application._taffy.factory;
+
+				for (var regex in application._taffy.endpoints) {
+					var beanName = application._taffy.endpoints[regex].beanName;
+					var meta = factory.getBeanMetaData(beanName);
+					expect(structKeyExists(meta, "taffy_uri") || structKeyExists(meta, "taffy:uri")).toBeTrue();
+					expect(structKeyExists(factory.beans, beanName)).toBeFalse();
+				}
+
+				if (!variables.isLucee) {
+					expect(structKeyExists(factory.paths, "BrokenResource")).toBeTrue();
+					expect(function() {
+						factory.getBean("BrokenResource");
+					}).toThrow();
+					expect(structKeyExists(factory.beans, "BrokenResource")).toBeFalse();
+				}
+			});
+
 		});
 
 	}

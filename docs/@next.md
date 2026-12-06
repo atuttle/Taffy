@@ -805,7 +805,7 @@ Setting this to `false` will prevent these response headers from being written t
 
 **Available in:** Taffy 5.0+
 
-Taffy's built-in factory defers `createObject` until the first `getBean` for that component. Routing metadata comes from `getComponentMetadata`, so startup does not instantiate every resource. Dependencies are injected on first use too.
+Taffy's built-in factory defers `createObject` until the first `getBean` for that component. Routing metadata comes from `getComponentMetadata`, so startup does not instantiate every resource. Dependencies are injected on first use too. The dashboard, generated docs, and OpenAPI document read that metadata through `getBeanMetaData`, so opening those pages does not force `createObject` for every resource.
 
 On Adobe ColdFusion, `getComponentMetadata` does not create an instance or run the CFC body. Construct cost waits until the bean is used, and pseudo-constructor or dependency errors surface then rather than at application start.
 

@@ -286,8 +286,7 @@
 					<cfloop from="1" to="#arrayLen(application._taffy.uriMatchOrder)#" index="local.resource">
 						<cfset local.currentResource = application._taffy.endpoints[application._taffy.uriMatchOrder[local.resource]] />
 						<cfset local.resourceHTTPID = rereplace(local.currentResource.beanName & "_" & hash(local.currentResource.srcURI), "[^0-9a-zA-Z_]", "_", "all") />
-						<cfset local.bean = application._taffy.factory.getBean(local.currentResource.beanName) />
-						<cfset local.md = getMetaData(local.bean) />
+						<cfset local.md = application._taffy.factory.getBeanMetaData(local.currentResource.beanName) />
 						<cfif structKeyExists(local.md, "taffy_dashboard_hide") OR structKeyExists(local.md, "taffy:dashboard:hide")>
 							<cfscript>continue;</cfscript>
 						</cfif>
@@ -472,7 +471,7 @@
 										</div>
 									</div>
 									<div class="tab-pane" id="#local.resourceHTTPID#_docs">
-										<cfset local.metadata = getMetaData(application._taffy.factory.getBean(local.currentResource.beanName)) />
+										<cfset local.metadata = application._taffy.factory.getBeanMetaData(local.currentResource.beanName) />
 										<cfset local.docData = getHintsFromMetadata(local.metadata) />
 										<cfif structKeyExists(local.docData, 'hint')>
 											<p class="doc-hint">#local.docData.hint#</p>
@@ -558,12 +557,18 @@
 													<cfset sample = '' />
 													<cfloop from="1" to="#arrayLen(local.md.functions)#" index="functionIndex">
 														<cfif local.md.functions[functionIndex].name eq 'sample#local.func.name#Response'>
-															<cfset hasSample = true />
-															<cfinvoke
-																component="#local.bean#"
-																method="#local.md.functions[functionIndex].name#"
-																returnvariable="sample"
-															/>
+															<cftry>
+																<cfif not structKeyExists(local, "bean")>
+																	<cfset local.bean = application._taffy.factory.getBean(local.currentResource.beanName) />
+																</cfif>
+																<cfinvoke
+																	component="#local.bean#"
+																	method="#local.md.functions[functionIndex].name#"
+																	returnvariable="sample"
+																/>
+																<cfset hasSample = true />
+																<cfcatch type="any"></cfcatch>
+															</cftry>
 															<cfbreak />
 														</cfif>
 													</cfloop>
