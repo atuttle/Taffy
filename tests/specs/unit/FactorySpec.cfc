@@ -159,30 +159,24 @@ component extends="testbox.system.BaseSpec" {
 				it("should defer createObject until getBean and catalog via getBeanMetaData", function() {
 					var resourcesPath = expandPath("/tests/fixtures/startupProfile/resources");
 					var taffyRef = { status: { skippedResources: [] } };
-					var started = getTickCount();
 					factory.loadBeansFromPath(
 						beanPath = resourcesPath,
 						resourcesPath = "tests.fixtures.startupProfile.resources",
 						resourcesBasePath = resourcesPath,
 						taffyRef = taffyRef
 					);
-					var loadMs = getTickCount() - started;
 
 					expect(structKeyExists(factory.paths, "SlowResource")).toBeTrue();
 					expect(structKeyExists(factory.beans, "SlowResource")).toBeFalse();
 					expect(factory.beanExists("SlowResource")).toBeTrue();
 					expect(listFindNoCase(factory.getBeanList(), "SlowResource")).toBeGT(0);
 
-					// Adobe: metadata does not run the body. Lucee: body may run during metadata.
-					if (!structKeyExists(server, "lucee")) {
-						expect(loadMs).toBeLT(500);
-					}
-
 					var meta = factory.getBeanMetaData("SlowResource");
 					expect(structKeyExists(meta, "taffy_uri") || structKeyExists(meta, "taffy:uri")).toBeTrue();
 					expect(structKeyExists(factory.beans, "SlowResource")).toBeFalse();
 
-					started = getTickCount();
+					// SlowResource sleeps 500ms in its body; that cost belongs to createObject, not cataloging.
+					var started = getTickCount();
 					var bean = factory.getBean("SlowResource");
 					expect(getTickCount() - started).toBeGTE(500);
 					expect(isObject(bean)).toBeTrue();

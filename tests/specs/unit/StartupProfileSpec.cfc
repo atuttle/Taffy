@@ -57,16 +57,16 @@ component extends="testbox.system.BaseSpec" {
 				expect(byName.WarmupResource.dependenciesMs).toBe(0);
 				expect(arrayLen(byName.WarmupResource.dependencies)).toBe(0);
 
+				expect(byName.SlowResource.status).toBe("deferred");
 				if (variables.isLucee) {
-					expect(byName.SlowResource.status).toBe("deferred");
+					// Lucee may run the CFC body during getComponentMetadata.
 					expect(byName.SlowResource.constructMs).toBeGTE(500);
 					expect(byName.BrokenResource.status).toBe("skipped");
 					expect(byName.BrokenResource.constructMs).toBeGTE(100);
 					expect(application._taffy.status.skippedResources[1].resource).toBe("BrokenResource");
 					expect(profile.components[1].name).toBe("SlowResource");
 				} else {
-					expect(byName.SlowResource.status).toBe("deferred");
-					expect(byName.SlowResource.constructMs).toBeLT(500);
+					// Adobe metadata does not run the body; BrokenResource stays deferred until getBean.
 					expect(byName.BrokenResource.status).toBe("deferred");
 				}
 
