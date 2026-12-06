@@ -3,6 +3,10 @@ component output="false" {
 	// bean cache
 	this.beans = {};
 	this.transients = {};
+	// deferred instances: path until first getBean
+	this.paths = {};
+	this.metaCache = {};
+	this.resourceNames = {};
 
 	public function init(externalBeanFactory) {
 		if (!isNull(arguments.externalBeanFactory)) {
@@ -23,8 +27,18 @@ component output="false" {
 	public function getBean(beanName) {
 		var b = 0;
 		var meta = 0;
-		if (beanExists(arguments.beanName, false, false)) {
+		var beanPath = "";
+		if (structKeyExists(this.beans, arguments.beanName)) {
 			return this.beans[arguments.beanName];
+		} else if (structKeyExists(this.paths, arguments.beanName)) {
+			// resolve dependencies before caching so a failed inject is not left in this.beans
+			beanPath = this.paths[arguments.beanName];
+			b = createObject("component", beanPath);
+			meta = getMetadata(b);
+			_recurse_ResolveDependencies(b, meta);
+			structDelete(this.paths, arguments.beanName);
+			this.beans[arguments.beanName] = b;
+			return b;
 		} else if (transientExists(arguments.beanName)) {
 			b = createObject('component', this.transients[arguments.beanName]);
 			meta = getMetadata(b);
@@ -39,7 +53,12 @@ component output="false" {
 
 	public function getBeanList() {
 		var combined = structKeyList(this.beans);
+		var pathKeys = structKeyList(this.paths);
 		var trans = structKeyList(this.transients);
+		if (len(combined) and len(pathKeys)) {
+			combined = combined & ",";
+		}
+		combined = combined & pathKeys;
 		if (len(combined) and len(trans)) {
 			combined = combined & ",";
 		}
@@ -47,8 +66,39 @@ component output="false" {
 		return combined;
 	}
 
+	public function getResourceBeanList() {
+		return structKeyList(this.resourceNames);
+	}
+
+	public function getBeanMetaData(required beanName) {
+		var meta = 0;
+		if (structKeyExists(this.metaCache, arguments.beanName)) {
+			return this.metaCache[arguments.beanName];
+		}
+		if (structKeyExists(this.beans, arguments.beanName)) {
+			meta = getMetadata(this.beans[arguments.beanName]);
+			this.metaCache[arguments.beanName] = meta;
+			return meta;
+		}
+		if (structKeyExists(this.paths, arguments.beanName)) {
+			meta = getComponentMetadata(this.paths[arguments.beanName]);
+			this.metaCache[arguments.beanName] = meta;
+			return meta;
+		}
+		if (transientExists(arguments.beanName)) {
+			meta = getComponentMetadata(this.transients[arguments.beanName]);
+			this.metaCache[arguments.beanName] = meta;
+			return meta;
+		}
+		if (externalBeanExists(arguments.beanName)) {
+			return getMetadata(this.externalBeanFactory.getBean(arguments.beanName));
+		}
+		throwError(message="Bean name '#arguments.beanName#' not found.", type="Taffy.Factory.BeanNotFound");
+	}
+
 	public function beanExists(required beanName, includeTransients=true, includeExternal=false) output="false" {
-		return structKeyExists(this.beans, arguments.beanName) or (arguments.includeTransients and transientExists(arguments.beanName)) or
+		return structKeyExists(this.beans, arguments.beanName) or structKeyExists(this.paths, arguments.beanName) or
+			(arguments.includeTransients and transientExists(arguments.beanName)) or
 			(arguments.includeExternal and externalBeanExists(arguments.beanName));
 	}
 
@@ -66,9 +116,12 @@ component output="false" {
 		taffyRef={}
 	) output="false" {
 		var local = {};
-		// cache all of the beans
 		if (isFullReload) {
 			this.beans = {};
+			this.transients = {};
+			this.paths = {};
+			this.metaCache = {};
+			this.resourceNames = {};
 			arguments.taffyRef.status.skippedResources = []; // empty out the array on factory reloads
 			arguments.taffyRef.beanList = "";
 		}
@@ -78,21 +131,24 @@ component output="false" {
 		}
 		// the caller turns on startup timing by adding status.startupProfile (see profileStartup)
 		local.profile = structKeyExists(arguments.taffyRef, "status") && structKeyExists(arguments.taffyRef.status, "startupProfile");
-		local.profiled = {};
-		// get list of beans to load
+		// get list of beans to load (createObject on first getBean)
 		local.beanQuery = directoryList(arguments.beanPath, true, "query", "*.cfc");
 		for (var row in local.beanQuery) {
 			local.beanName = filePathToBeanName(row.directory, row.name, arguments.resourcesBasePath);
 			local.beanPath = filePathToBeanPath(row.directory, row.name, arguments.resourcesPath, arguments.resourcesBasePath);
 			local.started = getTickCount();
 			try {
-				local.objBean = createObject("component", local.beanPath);
-				if (isSerializerInstance(local.objBean)) {
+				local.meta = getComponentMetadata(local.beanPath);
+				this.metaCache[local.beanName] = local.meta;
+				if (isSerializerMetadata(local.meta)) {
 					this.transients[local.beanName] = local.beanPath;
 					local.status = "transient";
 				} else {
-					this.beans[local.beanName] = local.objBean;
-					local.status = "loaded";
+					this.paths[local.beanName] = local.beanPath;
+					if (hasTaffyUri(local.meta)) {
+						this.resourceNames[local.beanName] = true;
+					}
+					local.status = "deferred";
 				}
 			} catch (any e) {
 				// skip cfc's with errors, but save info about them for display in the dashboard
@@ -104,7 +160,7 @@ component output="false" {
 			}
 			if (local.profile) {
 				local.elapsed = getTickCount() - local.started;
-				local.entry = {
+				arrayAppend(arguments.taffyRef.status.startupProfile.components, {
 					name: local.beanName,
 					path: local.beanPath,
 					status: local.status,
@@ -112,24 +168,7 @@ component output="false" {
 					dependenciesMs: 0,
 					totalMs: local.elapsed,
 					dependencies: []
-				};
-				arrayAppend(arguments.taffyRef.status.startupProfile.components, local.entry);
-				// only cached beans get dependencies, so only their rows take dependency time
-				if (local.status == "loaded") {
-					local.profiled[local.beanName] = local.entry;
-				}
-			}
-		}
-		// resolve dependencies
-		for (local.b in this.beans) {
-			local.bean = this.beans[local.b];
-			local.beanMeta = getMetadata(local.bean);
-			local.entry = structKeyExists(local.profiled, local.b) ? local.profiled[local.b] : "";
-			local.started = getTickCount();
-			_recurse_ResolveDependencies(local.bean, local.beanMeta, local.entry);
-			if (isStruct(local.entry)) {
-				local.entry.dependenciesMs = getTickCount() - local.started;
-				local.entry.totalMs = local.entry.constructMs + local.entry.dependenciesMs;
+				});
 			}
 		}
 	}
@@ -214,18 +253,22 @@ component output="false" {
 		}
 	}
 
+	private boolean function hasTaffyUri(required struct meta) {
+		return (structKeyExists(arguments.meta, "taffy_uri") and len(arguments.meta.taffy_uri))
+			or (structKeyExists(arguments.meta, "taffy:uri") and len(arguments.meta["taffy:uri"]));
+	}
+
 	/**
-	 * Walks the inheritance chain to check if obj extends baseSerializer.
+	 * Walks metadata.extends for listLast(name,'.') == 'baseSerializer'.
 	 * Replaces isInstanceOf() which fails on Lucee when extends resolves
 	 * to a relative path instead of a mapping-prefixed path.
 	 */
-	private boolean function isSerializerInstance(required any obj) output="false" {
-		if (!isObject(arguments.obj)) return false;
-		var meta = getMetadata(arguments.obj);
-		while (structKeyExists(meta, "name")) {
-			if (listLast(meta.name, ".") == "baseSerializer") return true;
-			if (!structKeyExists(meta, "extends")) break;
-			meta = meta.extends;
+	private boolean function isSerializerMetadata(required struct meta) output="false" {
+		var walk = arguments.meta;
+		while (structKeyExists(walk, "name")) {
+			if (listLast(walk.name, ".") == "baseSerializer") return true;
+			if (!structKeyExists(walk, "extends") or !isStruct(walk.extends)) break;
+			walk = walk.extends;
 		}
 		return false;
 	}

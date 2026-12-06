@@ -114,6 +114,10 @@ component extends="testbox.system.BaseSpec" {
 
 				it("should clear beans on full reload", function() {
 					factory.beans["existingBean"] = {};
+					factory.paths["deferredBean"] = "some.path";
+					factory.metaCache["deferredBean"] = {};
+					factory.resourceNames["deferredBean"] = true;
+					factory.transients["transientBean"] = "some.path";
 					var taffyRef = {
 						status: { skippedResources: [] },
 						beanList: ""
@@ -125,8 +129,80 @@ component extends="testbox.system.BaseSpec" {
 						isFullReload = true,
 						taffyRef = taffyRef
 					);
-					// After reload with non-existent path, beans should be cleared
+					// After reload with non-existent path, caches should be cleared
 					expect(structIsEmpty(factory.beans)).toBeTrue();
+					expect(structIsEmpty(factory.paths)).toBeTrue();
+					expect(structIsEmpty(factory.metaCache)).toBeTrue();
+					expect(structIsEmpty(factory.resourceNames)).toBeTrue();
+					expect(structIsEmpty(factory.transients)).toBeTrue();
+				});
+
+				it("should register helpers without a URI and resource beans for cataloging", function() {
+					var resourcesPath = expandPath("/tests/fixtures/startupProfile/resources");
+					var taffyRef = { status: { skippedResources: [] } };
+					factory.loadBeansFromPath(
+						beanPath = resourcesPath,
+						resourcesPath = "tests.fixtures.startupProfile.resources",
+						resourcesBasePath = resourcesPath,
+						taffyRef = taffyRef
+					);
+					expect(factory.beanExists("CacheService")).toBeTrue();
+					expect(listFindNoCase(factory.getResourceBeanList(), "CacheService")).toBe(0);
+					expect(listFindNoCase(factory.getResourceBeanList(), "SlowResource")).toBeGT(0);
+					expect(listFindNoCase(factory.getBeanList(), "CacheService")).toBeGT(0);
+				});
+
+			});
+
+			describe("Deferred bean creation", function() {
+
+				it("should defer createObject until getBean and catalog via getBeanMetaData", function() {
+					var resourcesPath = expandPath("/tests/fixtures/startupProfile/resources");
+					var taffyRef = { status: { skippedResources: [] } };
+					var started = getTickCount();
+					factory.loadBeansFromPath(
+						beanPath = resourcesPath,
+						resourcesPath = "tests.fixtures.startupProfile.resources",
+						resourcesBasePath = resourcesPath,
+						taffyRef = taffyRef
+					);
+					var loadMs = getTickCount() - started;
+
+					expect(structKeyExists(factory.paths, "SlowResource")).toBeTrue();
+					expect(structKeyExists(factory.beans, "SlowResource")).toBeFalse();
+					expect(factory.beanExists("SlowResource")).toBeTrue();
+					expect(listFindNoCase(factory.getBeanList(), "SlowResource")).toBeGT(0);
+
+					// Adobe: metadata does not run the body. Lucee: body may run during metadata.
+					if (!structKeyExists(server, "lucee")) {
+						expect(loadMs).toBeLT(500);
+					}
+
+					var meta = factory.getBeanMetaData("SlowResource");
+					expect(structKeyExists(meta, "taffy_uri") || structKeyExists(meta, "taffy:uri")).toBeTrue();
+					expect(structKeyExists(factory.beans, "SlowResource")).toBeFalse();
+
+					started = getTickCount();
+					var bean = factory.getBean("SlowResource");
+					expect(getTickCount() - started).toBeGTE(500);
+					expect(isObject(bean)).toBeTrue();
+					expect(structKeyExists(factory.beans, "SlowResource")).toBeTrue();
+					expect(structKeyExists(factory.paths, "SlowResource")).toBeFalse();
+				});
+
+				it("should keep serializers as transients and helpers getBean-able for DI", function() {
+					var resourcesPath = expandPath("/tests/fixtures/factory");
+					var taffyRef = { status: { skippedResources: [] } };
+					factory.loadBeansFromPath(
+						beanPath = resourcesPath,
+						resourcesPath = "tests.fixtures.factory",
+						resourcesBasePath = resourcesPath,
+						taffyRef = taffyRef
+					);
+					expect(factory.transientExists("EchoSerializer")).toBeTrue();
+					expect(structKeyExists(factory.paths, "EchoSerializer")).toBeFalse();
+					expect(factory.beanExists("OptionalDependenciesResource")).toBeTrue();
+					expect(isObject(factory.getBean("OptionalDependenciesResource"))).toBeTrue();
 				});
 
 			});

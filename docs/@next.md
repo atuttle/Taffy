@@ -801,12 +801,24 @@ variables.framework.allowCrossDomain =
 
 Setting this to `false` will prevent these response headers from being written to the HTTP stream.
 
+#### Deferred bean creation
+
+**Available in:** Taffy 5.0+
+
+Taffy's built-in factory defers `createObject` until the first `getBean` for that component. Routing metadata comes from `getComponentMetadata`, so startup does not instantiate every resource. Dependencies are injected on first use too.
+
+On Adobe ColdFusion, `getComponentMetadata` does not create an instance or run the CFC body. Construct cost waits until the bean is used, and pseudo-constructor or dependency errors surface then rather than at application start.
+
+On Lucee, `getComponentMetadata` can execute CFC body code. Body side effects still run at startup for every resource, and `createObject` runs the body again for beans you use. Put expensive work in setters or lazy helpers if cold start matters. Dependency injection is still deferred.
+
+Use [profileStartup](#profilestartup) when a cold start is still slow.
+
 #### profileStartup
 
 **Available in:** Taffy 4.2+<br/>
 **Type:** Boolean<br/>
 **Default:** false<br/>
-**Description:** Times each component Taffy's bean factory builds at startup, to help you find what makes a cold start slow. For every CFC in your resources folder, Taffy records how long it took to create (`constructMs`) and to inject its dependencies (`dependenciesMs`), with the time for each setter or property it injected. Build time includes any time the engine spends compiling or loading the CFC. That cost is usually highest on the first start after a restart or code change, and the first CFC built also pays for shared base classes such as `taffy.core.resource`. A CFC that fails to load is listed as `skipped`, with the time spent before it failed; the dashboard alert shows its error. A serializer CFC in your resources folder is listed as `transient`: Taffy builds a new one each time it needs one, and the profile times only the first build.
+**Description:** Times each component Taffy's bean factory builds at startup, to help you find what makes a cold start slow. For every CFC in your resources folder, Taffy records how long metadata lookup took (`constructMs`). With deferred bean creation, `dependenciesMs` stays `0` at startup and injection runs on the first `getBean`. On Lucee, `constructMs` can include CFC body time because `getComponentMetadata` may run that body. Build time includes any time the engine spends compiling or loading the CFC. That cost is usually highest on the first start after a restart or code change, and the first CFC built also pays for shared base classes such as `taffy.core.resource`. A CFC that fails during metadata lookup is listed as `skipped`, with the time spent before it failed; the dashboard alert shows its error. A serializer CFC in your resources folder is listed as `transient`: Taffy builds a new one each time it needs one, and the profile times only the first metadata pass. Deferred beans are listed as `deferred`.
 
 Click **Startup Profile** on the dashboard to see the list, slowest first, along with the total startup time. The profile is rebuilt on every application start and reload, so it only ever describes the latest one. It adds no response headers or endpoints, and the dashboard is its only page, so `disableDashboard` hides it too.
 

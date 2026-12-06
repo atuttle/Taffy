@@ -716,7 +716,12 @@ component hint="Your Application.cfc should extend this class" {
 			}
 			local._taffy.factory.loadBeansFromPath(local.resourcePath, guessResourcesCFCPath(local._taffy.settings.resourcesCFCPath), local.resourcePath, true, local._taffy);
 			local._taffy.beanList = local._taffy.factory.getBeanList();
-			local._taffy.endpoints = cacheBeanMetaData(local._taffy.factory, local._taffy.beanList, local._taffy);
+			// only URI resources need endpoint metadata; helpers stay available via the factory for DI
+			local.resourceBeanList = local._taffy.factory.getResourceBeanList();
+			if (!len(local.resourceBeanList)) {
+				local.resourceBeanList = local._taffy.beanList;
+			}
+			local._taffy.endpoints = cacheBeanMetaData(local._taffy.factory, local.resourceBeanList, local._taffy);
 			local._taffy.status.internalBeanFactoryUsed = true;
 		} else if (local._taffy.status.externalBeanFactoryUsed) {
 			// only using external factory, so create a pointer to it
@@ -1392,8 +1397,12 @@ component hint="Your Application.cfc should extend this class" {
 		local.endpoints = {};
 		local.resourceMetadata = createObject("component", "taffy.core.resourceMetadata");
 		for (local.beanName in listToArray(arguments.beanList)) {
-			// get the cfc metadata that defines the uri for that cfc
-			local.cfcMetadata = getMetaData(arguments.factory.getBean(local.beanName));
+			// get the cfc metadata that defines the uri for that cfc (without createObject when deferred)
+			try {
+				local.cfcMetadata = arguments.factory.getBeanMetaData(local.beanName);
+			} catch (any metaErr) {
+				local.cfcMetadata = getMetaData(arguments.factory.getBean(local.beanName));
+			}
 			local.uriAttr = "";
 			if (structKeyExists(local.cfcMetadata, "taffy_uri")) {
 				local.uriAttr = local.cfcMetadata["taffy_uri"];
