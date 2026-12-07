@@ -54,7 +54,8 @@
 						<cfset local.currentResource = application._taffy.endpoints[application._taffy.uriMatchOrder[local.resource]] />
 						<!--- Same per-URI id as the dashboard: route aliases give one resource several panels. --->
 						<cfset local.resourceHTTPID = rereplace(local.currentResource.beanName & "_" & hash(local.currentResource.srcURI), "[^0-9a-zA-Z_]", "_", "all") />
-						<cfset local.beanMeta = application._taffy.factory.getBeanMetaData(local.currentResource.beanName) />
+						<cfset structDelete(local, "bean") /><!--- sample responses create this resource's bean on demand --->
+						<cfset local.beanMeta = local.resourceMetadata.readBeanMetadata(application._taffy.factory, local.currentResource.beanName) />
 						<cfif structKeyExists(local.beanMeta, "taffy_docs_hide") OR structKeyExists(local.beanMeta, "taffy:docs:hide")>
 							<cfscript>continue;</cfscript>
 						</cfif>
@@ -77,7 +78,7 @@
 								</span>
 							</div>
 							<div class="resource-content" id="#local.resourceHTTPID#">
-								<cfset local.metadata = application._taffy.factory.getBeanMetaData(local.currentResource.beanName) />
+								<cfset local.metadata = local.beanMeta />
 								<cfset local.docData = getHintsFromMetadata(local.metadata) />
 								<cfif structKeyExists(local.docData, 'hint')>
 									<p class="doc-hint">#local.docData.hint#</p>

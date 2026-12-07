@@ -286,7 +286,8 @@
 					<cfloop from="1" to="#arrayLen(application._taffy.uriMatchOrder)#" index="local.resource">
 						<cfset local.currentResource = application._taffy.endpoints[application._taffy.uriMatchOrder[local.resource]] />
 						<cfset local.resourceHTTPID = rereplace(local.currentResource.beanName & "_" & hash(local.currentResource.srcURI), "[^0-9a-zA-Z_]", "_", "all") />
-						<cfset local.md = application._taffy.factory.getBeanMetaData(local.currentResource.beanName) />
+						<cfset structDelete(local, "bean") /><!--- sample responses create this resource's bean on demand --->
+						<cfset local.md = local.resourceMetadata.readBeanMetadata(application._taffy.factory, local.currentResource.beanName) />
 						<cfif structKeyExists(local.md, "taffy_dashboard_hide") OR structKeyExists(local.md, "taffy:dashboard:hide")>
 							<cfscript>continue;</cfscript>
 						</cfif>
@@ -471,7 +472,7 @@
 										</div>
 									</div>
 									<div class="tab-pane" id="#local.resourceHTTPID#_docs">
-										<cfset local.metadata = application._taffy.factory.getBeanMetaData(local.currentResource.beanName) />
+										<cfset local.metadata = local.md />
 										<cfset local.docData = getHintsFromMetadata(local.metadata) />
 										<cfif structKeyExists(local.docData, 'hint')>
 											<p class="doc-hint">#local.docData.hint#</p>

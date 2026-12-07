@@ -23,7 +23,7 @@ component output="false" hint="Generates an OpenAPI 3.1 document from Taffy runt
 
 		for (var i = 1; i <= arrayLen(matchOrder); i++) {
 			var endpoint = endpoints[matchOrder[i]];
-			var beanMeta = application._taffy.factory.getBeanMetaData(endpoint.beanName);
+			var beanMeta = variables.resourceMetadata.readBeanMetadata(application._taffy.factory, endpoint.beanName);
 
 			if (hasAnyKey(beanMeta, "taffy_docs_hide,taffy:docs:hide,taffy_dashboard_hide,taffy:dashboard:hide")) {
 				continue;
