@@ -114,6 +114,10 @@ component extends="testbox.system.BaseSpec" {
 
 				it("should clear beans on full reload", function() {
 					factory.beans["existingBean"] = {};
+					factory.paths["deferredBean"] = "some.path";
+					factory.metaCache["deferredBean"] = {};
+					factory.resourceNames["deferredBean"] = true;
+					factory.transients["transientBean"] = "some.path";
 					var taffyRef = {
 						status: { skippedResources: [] },
 						beanList: ""
@@ -125,8 +129,152 @@ component extends="testbox.system.BaseSpec" {
 						isFullReload = true,
 						taffyRef = taffyRef
 					);
-					// After reload with non-existent path, beans should be cleared
+					// After reload with non-existent path, caches should be cleared
 					expect(structIsEmpty(factory.beans)).toBeTrue();
+					expect(structIsEmpty(factory.paths)).toBeTrue();
+					expect(structIsEmpty(factory.metaCache)).toBeTrue();
+					expect(structIsEmpty(factory.resourceNames)).toBeTrue();
+					expect(structIsEmpty(factory.transients)).toBeTrue();
+				});
+
+				it("should create and inject every bean at load by default", function() {
+					var beanPath = expandPath("/tests/fixtures/factoryCycle");
+					factory.loadBeansFromPath(
+						beanPath = beanPath,
+						resourcesPath = "tests.fixtures.factoryCycle",
+						resourcesBasePath = beanPath,
+						taffyRef = { status: { skippedResources: [] } }
+					);
+
+					expect(structKeyExists(factory.beans, "CycleA")).toBeTrue();
+					expect(structKeyExists(factory.beans, "CycleB")).toBeTrue();
+					expect(structIsEmpty(factory.paths)).toBeTrue();
+					var a = factory.beans["CycleA"];
+					expect(a.getCycleB().getCycleA().getId()).toBe(a.getId());
+				});
+
+				it("should register helpers without a URI and resource beans for cataloging", function() {
+					var resourcesPath = expandPath("/tests/fixtures/startupProfile/resources");
+					var taffyRef = { status: { skippedResources: [] } };
+					factory.loadBeansFromPath(
+						beanPath = resourcesPath,
+						resourcesPath = "tests.fixtures.startupProfile.resources",
+						resourcesBasePath = resourcesPath,
+						taffyRef = taffyRef,
+						lazyLoad = true
+					);
+					expect(factory.beanExists("CacheService")).toBeTrue();
+					expect(listFindNoCase(factory.getResourceBeanList(), "CacheService")).toBe(0);
+					expect(listFindNoCase(factory.getResourceBeanList(), "SlowResource")).toBeGT(0);
+					expect(listFindNoCase(factory.getBeanList(), "CacheService")).toBeGT(0);
+				});
+
+			});
+
+			describe("Deferred bean creation (lazyLoad)", function() {
+
+				it("should defer createObject until getBean and catalog via getBeanMetaData", function() {
+					var resourcesPath = expandPath("/tests/fixtures/startupProfile/resources");
+					var taffyRef = { status: { skippedResources: [] } };
+					factory.loadBeansFromPath(
+						beanPath = resourcesPath,
+						resourcesPath = "tests.fixtures.startupProfile.resources",
+						resourcesBasePath = resourcesPath,
+						taffyRef = taffyRef,
+						lazyLoad = true
+					);
+
+					expect(structKeyExists(factory.paths, "SlowResource")).toBeTrue();
+					expect(structKeyExists(factory.beans, "SlowResource")).toBeFalse();
+					expect(factory.beanExists("SlowResource")).toBeTrue();
+					expect(listFindNoCase(factory.getBeanList(), "SlowResource")).toBeGT(0);
+
+					var meta = factory.getBeanMetaData("SlowResource");
+					expect(structKeyExists(meta, "taffy_uri") || structKeyExists(meta, "taffy:uri")).toBeTrue();
+					expect(structKeyExists(factory.beans, "SlowResource")).toBeFalse();
+
+					// SlowResource sleeps 500ms in its body; that cost belongs to createObject, not cataloging.
+					var started = getTickCount();
+					var bean = factory.getBean("SlowResource");
+					expect(getTickCount() - started).toBeGTE(500);
+					expect(isObject(bean)).toBeTrue();
+					expect(structKeyExists(factory.beans, "SlowResource")).toBeTrue();
+					expect(structKeyExists(factory.paths, "SlowResource")).toBeFalse();
+				});
+
+				it("should keep serializers as transients and helpers getBean-able for DI", function() {
+					var resourcesPath = expandPath("/tests/fixtures/factory");
+					var taffyRef = { status: { skippedResources: [] } };
+					factory.loadBeansFromPath(
+						beanPath = resourcesPath,
+						resourcesPath = "tests.fixtures.factory",
+						resourcesBasePath = resourcesPath,
+						taffyRef = taffyRef,
+						lazyLoad = true
+					);
+					expect(factory.transientExists("EchoSerializer")).toBeTrue();
+					expect(structKeyExists(factory.paths, "EchoSerializer")).toBeFalse();
+					expect(factory.beanExists("OptionalDependenciesResource")).toBeTrue();
+					expect(isObject(factory.getBean("OptionalDependenciesResource"))).toBeTrue();
+				});
+
+				it("should resolve circular dependencies between deferred beans", function() {
+					var beanPath = expandPath("/tests/fixtures/factoryCycle");
+					factory.loadBeansFromPath(
+						beanPath = beanPath,
+						resourcesPath = "tests.fixtures.factoryCycle",
+						resourcesBasePath = beanPath,
+						taffyRef = { status: { skippedResources: [] } },
+						lazyLoad = true
+					);
+
+					var a = factory.getBean("CycleA");
+					expect(a.getCycleB().getCycleA().getId()).toBe(a.getId());
+					expect(factory.getBean("CycleB").getId()).toBe(a.getCycleB().getId());
+					expect(structKeyExists(factory.paths, "CycleA")).toBeFalse();
+					expect(structKeyExists(factory.paths, "CycleB")).toBeFalse();
+				});
+
+				it("should give concurrent first requests the same instances", function() {
+					var beanPath = expandPath("/tests/fixtures/factoryConcurrency");
+					factory.loadBeansFromPath(
+						beanPath = beanPath,
+						resourcesPath = "tests.fixtures.factoryConcurrency",
+						resourcesBasePath = beanPath,
+						taffyRef = { status: { skippedResources: [] } },
+						lazyLoad = true
+					);
+
+					// ConsumerA and ConsumerB share SharedService, which takes a second to wire.
+					var beans = new tests.helpers.ConcurrentGetBean().getBeans(factory, ["ConsumerA", "ConsumerB", "ConsumerA"]);
+					var sharedId = factory.getBean("SharedService").getId();
+					expect(beans[1].getSharedService().getId()).toBe(sharedId);
+					expect(beans[2].getSharedService().getId()).toBe(sharedId);
+					expect(beans[3].getId()).toBe(beans[1].getId());
+					expect(factory.getBean("ConsumerA").getId()).toBe(beans[1].getId());
+				});
+
+				it("should leave a failed build deferred, with none of its beans cached", function() {
+					var beanPath = expandPath("/tests/fixtures/factoryFailedBuild");
+					factory.loadBeansFromPath(
+						beanPath = beanPath,
+						resourcesPath = "tests.fixtures.factoryFailedBuild",
+						resourcesBasePath = beanPath,
+						taffyRef = { status: { skippedResources: [] } },
+						lazyLoad = true
+					);
+
+					expect(function() {
+						factory.getBean("FailingConsumer");
+					}).toThrow("Taffy.Test.InjectionFailure");
+					expect(structKeyExists(factory.beans, "FailingConsumer")).toBeFalse();
+					expect(structKeyExists(factory.beans, "GoodService")).toBeFalse();
+					expect(structKeyExists(factory.paths, "FailingConsumer")).toBeTrue();
+					expect(structKeyExists(factory.paths, "GoodService")).toBeTrue();
+					// still deferred, so the next request tries again
+					expect(function() {
+						factory.getBean("FailingConsumer");
+					}).toThrow("Taffy.Test.InjectionFailure");
 				});
 
 			});

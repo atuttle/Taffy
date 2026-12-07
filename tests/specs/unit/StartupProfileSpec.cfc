@@ -4,6 +4,7 @@ component extends="testbox.system.BaseSpec" {
 		if (structKeyExists(application, "_taffy")) {
 			variables.savedTaffy = duplicate(application._taffy);
 		}
+		variables.isLucee = structKeyExists(server, "lucee");
 	}
 
 	function afterAll() {
@@ -77,6 +78,76 @@ component extends="testbox.system.BaseSpec" {
 				expect(second).notToHaveKey("fromFirstStart");
 				expect(arrayLen(second.components)).toBe(4);
 				expect(second.components[1].name).toBe("SlowResource");
+			});
+
+		});
+
+		describe("Startup profile with lazyLoad", function() {
+
+			it("registers the same resources and defers creating them", function() {
+				new tests.fixtures.StartupProfileApi({ lazyLoad: true }).onApplicationStart();
+
+				for (var beanName in ["SlowResource", "WarmupResource", "CacheService"]) {
+					expect(application._taffy.factory.containsBean(beanName)).toBeTrue();
+					expect(structKeyExists(application._taffy.factory.beans, beanName)).toBeFalse();
+				}
+				if (variables.isLucee) {
+					// Lucee runs the CFC body during getComponentMetadata, so BrokenResource is skipped at load.
+					expect(arrayLen(application._taffy.status.skippedResources)).toBe(1);
+					expect(application._taffy.status.skippedResources[1].resource).toBe("BrokenResource");
+					expect(structCount(application._taffy.endpoints)).toBe(2);
+				} else {
+					// Adobe metadata does not run the body, so BrokenResource stays deferred until getBean.
+					expect(arrayLen(application._taffy.status.skippedResources)).toBe(0);
+					expect(structCount(application._taffy.endpoints)).toBe(3);
+				}
+			});
+
+			it("times each component's metadata lookup; DI waits until getBean", function() {
+				new tests.fixtures.StartupProfileApi({ profileStartup: true, lazyLoad: true }).onApplicationStart();
+				var profile = application._taffy.status.startupProfile;
+				var byName = {};
+				for (var component in profile.components) {
+					byName[component.name] = component;
+				}
+
+				expect(arrayLen(profile.components)).toBe(4);
+				expect(byName.WarmupResource.status).toBe("deferred");
+				expect(byName.WarmupResource.dependenciesMs).toBe(0);
+				expect(arrayLen(byName.WarmupResource.dependencies)).toBe(0);
+				expect(byName.SlowResource.status).toBe("deferred");
+				if (variables.isLucee) {
+					// Lucee runs the CFC body during getComponentMetadata.
+					expect(byName.SlowResource.constructMs).toBeGTE(500);
+					expect(byName.BrokenResource.status).toBe("skipped");
+				} else {
+					// Adobe metadata does not run the body; BrokenResource stays deferred until getBean.
+					expect(byName.BrokenResource.status).toBe("deferred");
+				}
+
+				var started = getTickCount();
+				application._taffy.factory.getBean("WarmupResource");
+				expect(getTickCount() - started).toBeGTE(250);
+			});
+
+			it("catalogs endpoint metadata without creating resources", function() {
+				new tests.fixtures.StartupProfileApi({ lazyLoad: true }).onApplicationStart();
+				var factory = application._taffy.factory;
+
+				for (var regex in application._taffy.endpoints) {
+					var beanName = application._taffy.endpoints[regex].beanName;
+					var meta = factory.getBeanMetaData(beanName);
+					expect(structKeyExists(meta, "taffy_uri") || structKeyExists(meta, "taffy:uri")).toBeTrue();
+					expect(structKeyExists(factory.beans, beanName)).toBeFalse();
+				}
+
+				if (!variables.isLucee) {
+					expect(structKeyExists(factory.paths, "BrokenResource")).toBeTrue();
+					expect(function() {
+						factory.getBean("BrokenResource");
+					}).toThrow();
+					expect(structKeyExists(factory.beans, "BrokenResource")).toBeFalse();
+				}
 			});
 
 		});

@@ -1,5 +1,13 @@
 component output="false" {
 
+	public struct function readBeanMetadata(required any factory, required string beanName)
+		hint="Component metadata for a bean. Taffy's factory reads it without creating the bean; an external factory (DI/1, ColdSpring) has no getBeanMetaData, so read it from the bean." {
+		if (structKeyExists(arguments.factory, "getBeanMetaData")) {
+			return arguments.factory.getBeanMetaData(arguments.beanName);
+		}
+		return getMetadata(arguments.factory.getBean(arguments.beanName));
+	}
+
 	public string function getGroup(required struct metadata, required string uri) {
 		for (var key in ["taffy:docs:group", "taffy_docs_group"]) {
 			if (structKeyExists(arguments.metadata, key) && len(trim(arguments.metadata[key]))) {

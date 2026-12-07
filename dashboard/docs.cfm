@@ -54,8 +54,8 @@
 						<cfset local.currentResource = application._taffy.endpoints[application._taffy.uriMatchOrder[local.resource]] />
 						<!--- Same per-URI id as the dashboard: route aliases give one resource several panels. --->
 						<cfset local.resourceHTTPID = rereplace(local.currentResource.beanName & "_" & hash(local.currentResource.srcURI), "[^0-9a-zA-Z_]", "_", "all") />
-						<cfset local.bean = application._taffy.factory.getBean(local.currentResource.beanName) />
-						<cfset local.beanMeta = getMetaData(local.bean) />
+						<cfset structDelete(local, "bean") /><!--- sample responses create this resource's bean on demand --->
+						<cfset local.beanMeta = local.resourceMetadata.readBeanMetadata(application._taffy.factory, local.currentResource.beanName) />
 						<cfif structKeyExists(local.beanMeta, "taffy_docs_hide") OR structKeyExists(local.beanMeta, "taffy:docs:hide")>
 							<cfscript>continue;</cfscript>
 						</cfif>
@@ -78,7 +78,7 @@
 								</span>
 							</div>
 							<div class="resource-content" id="#local.resourceHTTPID#">
-								<cfset local.metadata = getMetaData(application._taffy.factory.getBean(local.currentResource.beanName)) />
+								<cfset local.metadata = local.beanMeta />
 								<cfset local.docData = getHintsFromMetadata(local.metadata) />
 								<cfif structKeyExists(local.docData, 'hint')>
 									<p class="doc-hint">#local.docData.hint#</p>
@@ -164,12 +164,18 @@
 										<cfset sample = '' />
 										<cfloop from="1" to="#arrayLen(local.beanMeta.functions)#" index="functionIndex">
 											<cfif local.beanMeta.functions[functionIndex].name eq 'sample#local.func.name#Response'>
-												<cfset hasSample = true />
-												<cfinvoke
-													component="#local.bean#"
-													method="#local.beanMeta.functions[functionIndex].name#"
-													returnvariable="sample"
-												/>
+												<cftry>
+													<cfif not structKeyExists(local, "bean")>
+														<cfset local.bean = application._taffy.factory.getBean(local.currentResource.beanName) />
+													</cfif>
+													<cfinvoke
+														component="#local.bean#"
+														method="#local.beanMeta.functions[functionIndex].name#"
+														returnvariable="sample"
+													/>
+													<cfset hasSample = true />
+													<cfcatch type="any"></cfcatch>
+												</cftry>
 												<cfbreak />
 											</cfif>
 										</cfloop>

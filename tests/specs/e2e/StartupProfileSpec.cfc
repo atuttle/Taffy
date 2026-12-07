@@ -39,6 +39,28 @@ component extends="testbox.system.BaseSpec" {
 				expect(deserializeJson(result.fileContent).resource).toBe("warmup");
 			});
 
+			it("shows deferred rows with lazyLoad", function() {
+				var result = {};
+				cfhttp(url="#baseUrl#?lazyLoad=true&reload=true", result="result", timeout=30);
+				expect(val(result.statusCode)).toBe(200);
+				var html = result.fileContent;
+
+				var slow = find('data-component="SlowResource"', html);
+				var warmup = find('data-component="WarmupResource"', html);
+				var broken = find('data-component="BrokenResource"', html);
+				expect(slow).toBeGT(0);
+				expect(warmup).toBeGT(0);
+				expect(broken).toBeGT(0);
+				expect(mid(html, slow, find("</tr>", html, slow) - slow)).toInclude("deferred");
+				expect(mid(html, warmup, find("</tr>", html, warmup) - warmup)).toInclude("deferred");
+				if (structKeyExists(server, "lucee")) {
+					// Lucee runs the CFC body while reading metadata, so the failing body is still skipped at load.
+					expect(mid(html, broken, find("</tr>", html, broken) - broken)).toInclude("skipped");
+				} else {
+					expect(mid(html, broken, find("</tr>", html, broken) - broken)).toInclude("deferred");
+				}
+			});
+
 		});
 	}
 

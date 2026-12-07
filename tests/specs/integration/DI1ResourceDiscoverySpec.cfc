@@ -81,6 +81,20 @@ component extends="testbox.system.BaseSpec" {
 				}
 			});
 
+			// With DI/1 as the only bean factory, application._taffy.factory is DI/1, which has no getBeanMetaData.
+			it("renders the dashboard, docs, and OpenAPI with each resource's own sample response", function() {
+				for (var page in ["dashboard", "docs", "openapi"]) {
+					var result = {};
+					cfhttp(url="#variables.baseURL#?aliases=keep#page == "dashboard" ? "" : "&" & page#", result="result", timeout=10);
+					var body = isSimpleValue(result.fileContent) ? result.fileContent : toString(result.fileContent);
+					expect(val(result.statusCode)).toBe(200, "#page#: #left(body, 500)#");
+					if (page != "openapi") {
+						expect(body).toInclude("SAMPLE-WIDGET-COLLECTION", "#page# shows the collection sample");
+						expect(body).toInclude("SAMPLE-WIDGET-MEMBER", "#page# shows the member sample");
+					}
+				}
+			});
+
 		});
 
 	}
