@@ -136,7 +136,9 @@ component output="false" {
 			return meta;
 		}
 		if (transientExists(arguments.beanName)) {
-			meta = getComponentMetadata(this.transients[arguments.beanName]);
+			// lazyLoad caches transient metadata at load. Without it, build the transient as startup always has,
+			// so a serializer that fails to build or inject still fails at load.
+			meta = getMetadata(getBean(arguments.beanName));
 			this.metaCache[arguments.beanName] = meta;
 			return meta;
 		}
@@ -164,7 +166,8 @@ component output="false" {
 		string resourcesPath="resources",
 		string resourcesBasePath="",
 		boolean isFullReload=false,
-		taffyRef={}
+		taffyRef={},
+		boolean lazyLoad=false hint="true: read metadata now and create each bean on its first getBean (see the lazyLoad setting)"
 	) output="false" {
 		var local = {};
 		if (isFullReload) {
@@ -182,24 +185,33 @@ component output="false" {
 		}
 		// the caller turns on startup timing by adding status.startupProfile (see profileStartup)
 		local.profile = structKeyExists(arguments.taffyRef, "status") && structKeyExists(arguments.taffyRef.status, "startupProfile");
-		// get list of beans to load (createObject on first getBean)
+		local.profiled = {};
+		// get list of beans to load
 		local.beanQuery = directoryList(arguments.beanPath, true, "query", "*.cfc");
 		for (var row in local.beanQuery) {
 			local.beanName = filePathToBeanName(row.directory, row.name, arguments.resourcesBasePath);
 			local.beanPath = filePathToBeanPath(row.directory, row.name, arguments.resourcesPath, arguments.resourcesBasePath);
 			local.started = getTickCount();
 			try {
-				local.meta = getComponentMetadata(local.beanPath);
-				this.metaCache[local.beanName] = local.meta;
+				if (arguments.lazyLoad) {
+					local.meta = getComponentMetadata(local.beanPath);
+					this.metaCache[local.beanName] = local.meta;
+				} else {
+					local.objBean = createObject("component", local.beanPath);
+					local.meta = getMetadata(local.objBean);
+				}
 				if (isSerializerMetadata(local.meta)) {
 					this.transients[local.beanName] = local.beanPath;
 					local.status = "transient";
-				} else {
+				} else if (arguments.lazyLoad) {
 					this.paths[local.beanName] = local.beanPath;
 					if (hasTaffyUri(local.meta)) {
 						this.resourceNames[local.beanName] = true;
 					}
 					local.status = "deferred";
+				} else {
+					this.beans[local.beanName] = local.objBean;
+					local.status = "loaded";
 				}
 			} catch (any e) {
 				// skip cfc's with errors, but save info about them for display in the dashboard
@@ -211,7 +223,7 @@ component output="false" {
 			}
 			if (local.profile) {
 				local.elapsed = getTickCount() - local.started;
-				arrayAppend(arguments.taffyRef.status.startupProfile.components, {
+				local.entry = {
 					name: local.beanName,
 					path: local.beanPath,
 					status: local.status,
@@ -219,7 +231,24 @@ component output="false" {
 					dependenciesMs: 0,
 					totalMs: local.elapsed,
 					dependencies: []
-				});
+				};
+				arrayAppend(arguments.taffyRef.status.startupProfile.components, local.entry);
+				// only cached beans get dependencies, so only their rows take dependency time
+				if (local.status == "loaded") {
+					local.profiled[local.beanName] = local.entry;
+				}
+			}
+		}
+		// resolve dependencies of the beans created above (none when lazyLoad defers them to getBean)
+		for (local.b in this.beans) {
+			local.bean = this.beans[local.b];
+			local.beanMeta = getMetadata(local.bean);
+			local.entry = structKeyExists(local.profiled, local.b) ? local.profiled[local.b] : "";
+			local.started = getTickCount();
+			_recurse_ResolveDependencies(local.bean, local.beanMeta, local.entry);
+			if (isStruct(local.entry)) {
+				local.entry.dependenciesMs = getTickCount() - local.started;
+				local.entry.totalMs = local.entry.constructMs + local.entry.dependenciesMs;
 			}
 		}
 	}

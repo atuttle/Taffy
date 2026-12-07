@@ -643,6 +643,7 @@ component hint="Your Application.cfc should extend this class" {
 		local.defaultConfig.noDataSends204NoContent = false;
 		local.defaultConfig.exposeTaffyHeaders = true;
 		local.defaultConfig.profileStartup = false;
+		local.defaultConfig.lazyLoad = false;
 		local.defaultConfig.globalHeaders = {};
 		local.defaultConfig.robotsTag = "noindex";
 		local.defaultConfig.mimeTypes = {};
@@ -714,7 +715,7 @@ component hint="Your Application.cfc should extend this class" {
 			} else {
 				local._taffy.factory.init();
 			}
-			local._taffy.factory.loadBeansFromPath(local.resourcePath, guessResourcesCFCPath(local._taffy.settings.resourcesCFCPath), local.resourcePath, true, local._taffy);
+			local._taffy.factory.loadBeansFromPath(local.resourcePath, guessResourcesCFCPath(local._taffy.settings.resourcesCFCPath), local.resourcePath, true, local._taffy, local._taffy.settings.lazyLoad);
 			local._taffy.beanList = local._taffy.factory.getBeanList();
 			// only URI resources need endpoint metadata; helpers stay available via the factory for DI
 			local.resourceBeanList = local._taffy.factory.getResourceBeanList();
@@ -1398,11 +1399,7 @@ component hint="Your Application.cfc should extend this class" {
 		local.resourceMetadata = createObject("component", "taffy.core.resourceMetadata");
 		for (local.beanName in listToArray(arguments.beanList)) {
 			// get the cfc metadata that defines the uri for that cfc (without createObject when deferred)
-			try {
-				local.cfcMetadata = arguments.factory.getBeanMetaData(local.beanName);
-			} catch (any metaErr) {
-				local.cfcMetadata = getMetaData(arguments.factory.getBean(local.beanName));
-			}
+			local.cfcMetadata = local.resourceMetadata.readBeanMetadata(arguments.factory, local.beanName);
 			local.uriAttr = "";
 			if (structKeyExists(local.cfcMetadata, "taffy_uri")) {
 				local.uriAttr = local.cfcMetadata["taffy_uri"];

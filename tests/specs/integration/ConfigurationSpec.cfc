@@ -36,6 +36,10 @@ component extends="testbox.system.BaseSpec" {
 					expect(settings.reloadOnEveryRequest).toBeFalse();
 				});
 
+				it("should have lazyLoad default of false", function() {
+					expect(settings.lazyLoad).toBeFalse();
+				});
+
 				it("should have disableDashboard default of false", function() {
 					expect(settings.disableDashboard).toBeFalse();
 				});

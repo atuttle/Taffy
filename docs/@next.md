@@ -564,6 +564,7 @@ variables.framework = {
 	allowCrossDomain = false,
 	exposeTaffyHeaders = true,
 	profileStartup = false,
+	lazyLoad = false,
 	globalHeaders = structNew(),
 	robotsTag = "noindex",
 	debugKey = "debug",
@@ -801,24 +802,33 @@ variables.framework.allowCrossDomain =
 
 Setting this to `false` will prevent these response headers from being written to the HTTP stream.
 
-#### Deferred bean creation
+#### lazyLoad
 
-**Available in:** Taffy 5.0+
+**Available in:** Taffy 5.1+<br/>
+**Type:** Boolean<br/>
+**Default:** false<br/>
+**Description:** Creates the CFCs in your resources folder when they are first used instead of at application start. At startup Taffy reads each CFC's metadata with `getComponentMetadata` to register its routes. It creates the object and injects its dependencies the first time something needs it. The dashboard, generated docs, and OpenAPI document read the same metadata, so opening them does not create every resource; the dashboard and docs create a resource only to call its `sample<Verb>Response` method.
 
-Taffy's built-in factory defers `createObject` until the first `getBean` for that component. Routing metadata comes from `getComponentMetadata`, so startup does not instantiate every resource. Dependencies are injected on first use too. The dashboard, generated docs, and OpenAPI document read that metadata through `getBeanMetaData`, so opening those pages does not force `createObject` for every resource.
+```cfscript
+variables.framework = {
+	lazyLoad = true
+};
+```
 
-On Adobe ColdFusion, `getComponentMetadata` does not create an instance or run the CFC body. Construct cost waits until the bean is used, and pseudo-constructor or dependency errors surface then rather than at application start.
+This setting only applies to Taffy's built-in bean factory, the one that loads your resources folder. Beans from an external bean factory such as DI/1 or ColdSpring are created by that factory.
 
-On Lucee, `getComponentMetadata` can execute CFC body code. Body side effects still run at startup for every resource, and `createObject` runs the body again for beans you use. Put expensive work in setters or lazy helpers if cold start matters. Dependency injection is still deferred.
+**Adobe ColdFusion:** reading metadata does not run the CFC body, so creating resources and injecting their dependencies moves off the startup path. A CFC whose body or dependency injection throws is no longer skipped at startup. The error appears on the first request that uses it, and each later request tries again. The exception is a serializer or deserializer in your resources folder that is set as the `serializer` or `deserializer` setting: Taffy still builds it at startup.
 
-Use [profileStartup](#profilestartup) when a cold start is still slow.
+**Lucee: not recommended.** Lucee runs the CFC body when it reads a CFC's metadata, so startup still pays for every body and only dependency injection moves to first use. Each resource that is used then runs its body a second time when it is created, so anything the body does, such as logging, warming a cache, or registering itself somewhere, happens twice. Leave `lazyLoad` off on Lucee and use [profileStartup](#profilestartup) to find what makes a cold start slow.
+
+Taffy creates deferred beans one at a time. When several requests need the same one at once, it is created once and they all get that instance. Serializers are still created for each use, as without `lazyLoad`. A slow first build makes the first use of other resources wait until it finishes, and a request that waits more than 60 seconds fails. Circular dependencies work the same as without `lazyLoad`.
 
 #### profileStartup
 
 **Available in:** Taffy 4.2+<br/>
 **Type:** Boolean<br/>
 **Default:** false<br/>
-**Description:** Times each component Taffy's bean factory builds at startup, to help you find what makes a cold start slow. For every CFC in your resources folder, Taffy records how long metadata lookup took (`constructMs`). With deferred bean creation, `dependenciesMs` stays `0` at startup and injection runs on the first `getBean`. On Lucee, `constructMs` can include CFC body time because `getComponentMetadata` may run that body. Build time includes any time the engine spends compiling or loading the CFC. That cost is usually highest on the first start after a restart or code change, and the first CFC built also pays for shared base classes such as `taffy.core.resource`. A CFC that fails during metadata lookup is listed as `skipped`, with the time spent before it failed; the dashboard alert shows its error. A serializer CFC in your resources folder is listed as `transient`: Taffy builds a new one each time it needs one, and the profile times only the first metadata pass. Deferred beans are listed as `deferred`.
+**Description:** Times each component Taffy's bean factory builds at startup, to help you find what makes a cold start slow. For every CFC in your resources folder, Taffy records how long it took to create (`constructMs`) and to inject its dependencies (`dependenciesMs`), with the time for each setter or property it injected. Build time includes any time the engine spends compiling or loading the CFC. That cost is usually highest on the first start after a restart or code change, and the first CFC built also pays for shared base classes such as `taffy.core.resource`. A CFC that fails to load is listed as `skipped`, with the time spent before it failed; the dashboard alert shows its error. A serializer CFC in your resources folder is listed as `transient`: Taffy builds a new one each time it needs one, and the profile times only the first build. With [lazyLoad](#lazyload) on, CFCs that would be `loaded` are listed as `deferred` instead: `constructMs` is the time to read their metadata, which on Lucee includes running the CFC body, and `dependenciesMs` is `0` because injection waits until first use. `transient` rows likewise time only the metadata read.
 
 Click **Startup Profile** on the dashboard to see the list, slowest first, along with the total startup time. The profile is rebuilt on every application start and reload, so it only ever describes the latest one. It adds no response headers or endpoints, and the dashboard is its only page, so `disableDashboard` hides it too.
 

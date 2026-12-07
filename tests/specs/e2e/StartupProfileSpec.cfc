@@ -5,10 +5,9 @@ component extends="testbox.system.BaseSpec" {
 
 			beforeEach(function() {
 				variables.baseUrl = "http://#cgi.server_name#:#cgi.server_port#/tests/fixtures/startupProfile/index.cfm";
-				variables.isLucee = structKeyExists(server, "lucee");
 			});
 
-			it("shows deferred rows and ranks body-heavy resources when the engine runs them at metadata time", function() {
+			it("ranks the deliberately slow resource first and shows dependency and skipped times", function() {
 				var result = {};
 				cfhttp(url="#baseUrl#?reload=true", result="result", timeout=30);
 				expect(val(result.statusCode)).toBe(200);
@@ -20,18 +19,10 @@ component extends="testbox.system.BaseSpec" {
 				var warmup = find('data-component="WarmupResource"', html);
 				var broken = find('data-component="BrokenResource"', html);
 				expect(slow).toBeGT(0);
-				expect(warmup).toBeGT(0);
+				expect(warmup).toBeGT(slow);
 				expect(broken).toBeGT(0);
-
-				expect(mid(html, slow, find("</tr>", html, slow) - slow)).toInclude("deferred");
-				expect(mid(html, warmup, find("</tr>", html, warmup) - warmup)).toInclude("deferred");
-
-				if (variables.isLucee) {
-					expect(warmup).toBeGT(slow);
-					expect(mid(html, broken, find("</tr>", html, broken) - broken)).toInclude("skipped");
-				} else {
-					expect(mid(html, broken, find("</tr>", html, broken) - broken)).toInclude("deferred");
-				}
+				expect(mid(html, warmup, find("</tr>", html, warmup) - warmup)).toInclude("CacheService");
+				expect(mid(html, broken, find("</tr>", html, broken) - broken)).toInclude("skipped");
 			});
 
 			it("leaves the dashboard and resources as before when off", function() {
@@ -46,6 +37,28 @@ component extends="testbox.system.BaseSpec" {
 				cfhttp(url="#baseUrl#/warmup?profileStartup=false", result="result", timeout=30);
 				expect(val(result.statusCode)).toBe(200);
 				expect(deserializeJson(result.fileContent).resource).toBe("warmup");
+			});
+
+			it("shows deferred rows with lazyLoad", function() {
+				var result = {};
+				cfhttp(url="#baseUrl#?lazyLoad=true&reload=true", result="result", timeout=30);
+				expect(val(result.statusCode)).toBe(200);
+				var html = result.fileContent;
+
+				var slow = find('data-component="SlowResource"', html);
+				var warmup = find('data-component="WarmupResource"', html);
+				var broken = find('data-component="BrokenResource"', html);
+				expect(slow).toBeGT(0);
+				expect(warmup).toBeGT(0);
+				expect(broken).toBeGT(0);
+				expect(mid(html, slow, find("</tr>", html, slow) - slow)).toInclude("deferred");
+				expect(mid(html, warmup, find("</tr>", html, warmup) - warmup)).toInclude("deferred");
+				if (structKeyExists(server, "lucee")) {
+					// Lucee runs the CFC body while reading metadata, so the failing body is still skipped at load.
+					expect(mid(html, broken, find("</tr>", html, broken) - broken)).toInclude("skipped");
+				} else {
+					expect(mid(html, broken, find("</tr>", html, broken) - broken)).toInclude("deferred");
+				}
 			});
 
 		});

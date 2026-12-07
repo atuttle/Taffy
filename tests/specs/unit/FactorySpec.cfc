@@ -137,6 +137,22 @@ component extends="testbox.system.BaseSpec" {
 					expect(structIsEmpty(factory.transients)).toBeTrue();
 				});
 
+				it("should create and inject every bean at load by default", function() {
+					var beanPath = expandPath("/tests/fixtures/factoryCycle");
+					factory.loadBeansFromPath(
+						beanPath = beanPath,
+						resourcesPath = "tests.fixtures.factoryCycle",
+						resourcesBasePath = beanPath,
+						taffyRef = { status: { skippedResources: [] } }
+					);
+
+					expect(structKeyExists(factory.beans, "CycleA")).toBeTrue();
+					expect(structKeyExists(factory.beans, "CycleB")).toBeTrue();
+					expect(structIsEmpty(factory.paths)).toBeTrue();
+					var a = factory.beans["CycleA"];
+					expect(a.getCycleB().getCycleA().getId()).toBe(a.getId());
+				});
+
 				it("should register helpers without a URI and resource beans for cataloging", function() {
 					var resourcesPath = expandPath("/tests/fixtures/startupProfile/resources");
 					var taffyRef = { status: { skippedResources: [] } };
@@ -144,7 +160,8 @@ component extends="testbox.system.BaseSpec" {
 						beanPath = resourcesPath,
 						resourcesPath = "tests.fixtures.startupProfile.resources",
 						resourcesBasePath = resourcesPath,
-						taffyRef = taffyRef
+						taffyRef = taffyRef,
+						lazyLoad = true
 					);
 					expect(factory.beanExists("CacheService")).toBeTrue();
 					expect(listFindNoCase(factory.getResourceBeanList(), "CacheService")).toBe(0);
@@ -154,7 +171,7 @@ component extends="testbox.system.BaseSpec" {
 
 			});
 
-			describe("Deferred bean creation", function() {
+			describe("Deferred bean creation (lazyLoad)", function() {
 
 				it("should defer createObject until getBean and catalog via getBeanMetaData", function() {
 					var resourcesPath = expandPath("/tests/fixtures/startupProfile/resources");
@@ -163,7 +180,8 @@ component extends="testbox.system.BaseSpec" {
 						beanPath = resourcesPath,
 						resourcesPath = "tests.fixtures.startupProfile.resources",
 						resourcesBasePath = resourcesPath,
-						taffyRef = taffyRef
+						taffyRef = taffyRef,
+						lazyLoad = true
 					);
 
 					expect(structKeyExists(factory.paths, "SlowResource")).toBeTrue();
@@ -191,7 +209,8 @@ component extends="testbox.system.BaseSpec" {
 						beanPath = resourcesPath,
 						resourcesPath = "tests.fixtures.factory",
 						resourcesBasePath = resourcesPath,
-						taffyRef = taffyRef
+						taffyRef = taffyRef,
+						lazyLoad = true
 					);
 					expect(factory.transientExists("EchoSerializer")).toBeTrue();
 					expect(structKeyExists(factory.paths, "EchoSerializer")).toBeFalse();
@@ -205,7 +224,8 @@ component extends="testbox.system.BaseSpec" {
 						beanPath = beanPath,
 						resourcesPath = "tests.fixtures.factoryCycle",
 						resourcesBasePath = beanPath,
-						taffyRef = { status: { skippedResources: [] } }
+						taffyRef = { status: { skippedResources: [] } },
+						lazyLoad = true
 					);
 
 					var a = factory.getBean("CycleA");
@@ -221,7 +241,8 @@ component extends="testbox.system.BaseSpec" {
 						beanPath = beanPath,
 						resourcesPath = "tests.fixtures.factoryConcurrency",
 						resourcesBasePath = beanPath,
-						taffyRef = { status: { skippedResources: [] } }
+						taffyRef = { status: { skippedResources: [] } },
+						lazyLoad = true
 					);
 
 					// ConsumerA and ConsumerB share SharedService, which takes a second to wire.
@@ -239,7 +260,8 @@ component extends="testbox.system.BaseSpec" {
 						beanPath = beanPath,
 						resourcesPath = "tests.fixtures.factoryFailedBuild",
 						resourcesBasePath = beanPath,
-						taffyRef = { status: { skippedResources: [] } }
+						taffyRef = { status: { skippedResources: [] } },
+						lazyLoad = true
 					);
 
 					expect(function() {
