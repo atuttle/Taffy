@@ -199,6 +199,62 @@ component extends="testbox.system.BaseSpec" {
 					expect(isObject(factory.getBean("OptionalDependenciesResource"))).toBeTrue();
 				});
 
+				it("should resolve circular dependencies between deferred beans", function() {
+					var beanPath = expandPath("/tests/fixtures/factoryCycle");
+					factory.loadBeansFromPath(
+						beanPath = beanPath,
+						resourcesPath = "tests.fixtures.factoryCycle",
+						resourcesBasePath = beanPath,
+						taffyRef = { status: { skippedResources: [] } }
+					);
+
+					var a = factory.getBean("CycleA");
+					expect(a.getCycleB().getCycleA().getId()).toBe(a.getId());
+					expect(factory.getBean("CycleB").getId()).toBe(a.getCycleB().getId());
+					expect(structKeyExists(factory.paths, "CycleA")).toBeFalse();
+					expect(structKeyExists(factory.paths, "CycleB")).toBeFalse();
+				});
+
+				it("should give concurrent first requests the same instances", function() {
+					var beanPath = expandPath("/tests/fixtures/factoryConcurrency");
+					factory.loadBeansFromPath(
+						beanPath = beanPath,
+						resourcesPath = "tests.fixtures.factoryConcurrency",
+						resourcesBasePath = beanPath,
+						taffyRef = { status: { skippedResources: [] } }
+					);
+
+					// ConsumerA and ConsumerB share SharedService, which takes a second to wire.
+					var beans = new tests.helpers.ConcurrentGetBean().getBeans(factory, ["ConsumerA", "ConsumerB", "ConsumerA"]);
+					var sharedId = factory.getBean("SharedService").getId();
+					expect(beans[1].getSharedService().getId()).toBe(sharedId);
+					expect(beans[2].getSharedService().getId()).toBe(sharedId);
+					expect(beans[3].getId()).toBe(beans[1].getId());
+					expect(factory.getBean("ConsumerA").getId()).toBe(beans[1].getId());
+				});
+
+				it("should leave a failed build deferred, with none of its beans cached", function() {
+					var beanPath = expandPath("/tests/fixtures/factoryFailedBuild");
+					factory.loadBeansFromPath(
+						beanPath = beanPath,
+						resourcesPath = "tests.fixtures.factoryFailedBuild",
+						resourcesBasePath = beanPath,
+						taffyRef = { status: { skippedResources: [] } }
+					);
+
+					expect(function() {
+						factory.getBean("FailingConsumer");
+					}).toThrow("Taffy.Test.InjectionFailure");
+					expect(structKeyExists(factory.beans, "FailingConsumer")).toBeFalse();
+					expect(structKeyExists(factory.beans, "GoodService")).toBeFalse();
+					expect(structKeyExists(factory.paths, "FailingConsumer")).toBeTrue();
+					expect(structKeyExists(factory.paths, "GoodService")).toBeTrue();
+					// still deferred, so the next request tries again
+					expect(function() {
+						factory.getBean("FailingConsumer");
+					}).toThrow("Taffy.Test.InjectionFailure");
+				});
+
 			});
 
 			describe("External bean factory integration", function() {
